@@ -1,0 +1,2018 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ride · chi stima che cosa</title>
+<!--
+  ride_modelli.html: famiglia ride_* (Dinamica del Veicolo, capitolo Ride), blocco 2 delle slide
+  (slide "Due gruppi di frequenze, due modelli a due gradi di liberta'").
+
+  FORMA A FILO (dicembre 2026). Niente scene: una figura sola, sempre la stessa, e a destra un
+  filo in quattro passi che dice che cosa fare e che cosa guardare. Il passo attivo mette in
+  evidenza la parte della figura di cui parla; il resto viene velato. Le slide aprono la pagina a
+  un passo con "#passo=N". Un solo comando, il modo che si muove; gli altri stanno nel cassetto
+  "esplora liberamente", chiuso all'apertura.
+
+  Che cosa insegna: CHI STIMA CHE COSA. Il veicolo completo (4 gdl, con i suoi ammortizzatori) ha
+  quattro frequenze proprie in due gruppi lontani. Il 2 gdl di cassa (pneumatici rigidi) rinuncia
+  alle ruote e tiene scuotimento e beccheggio; il quarter car (che e' tutto il veicolo, con gli
+  assali insieme) rinuncia al beccheggio e tiene una frequenza bassa e una alta. Lo scuotimento lo
+  stimano tutti e due: i due modelli non sono "uno per le basse e uno per le alte".
+
+  La figura: in alto la mappa delle frequenze (l'asse intero e due lenti, una per gruppo, con una
+  riga per modello); in basso i tre modelli che si muovono nel modo scelto, o restano fermi se
+  quel modo non ce l'hanno.
+
+  Un solo file, nessuna dipendenza oltre a KaTeX dalla rete (senza rete la pagina funziona lo
+  stesso: restano non composte solo le formule dei testi di aiuto).
+
+  Le parti fra i marcatori <comune:NOME> ... </comune:NOME> sono uguali in tutte le pagine ride_*:
+  la copia buona sta in html/comune/NOME.(js|css|html) e si riversa nelle pagine con
+      uv run --no-project python tools/check_widget.py --aggiorna        (da source/)
+  NON si modificano qui dentro. Le parti segnate "PAGINA" sono di questa pagina soltanto.
+-->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<style>
+/* <comune:stile> */
+/* ===================================================================
+   COMUNE: stile. Tema scuro delle pagine del corso. Il corpo del testo
+   cresce con la larghezza della finestra, cosi' sul proiettore resta leggibile.
+   =================================================================== */
+:root { --bg: #1a1a2e; --panel: #16213e; --accent: #0f3460; --text: #e0e0e0; --muted: #9aa6b8;
+  --hl: #e94560; --dato: #ffd98a; --cur: #06d6a0;
+  /* ruoli di colore delle curve: gli stessi delle slide */
+  --czero: #00b4d8; --cinf: #c9ced8; --cmezzi: #6d8bff; --copt: #e94560; --cdue: #ff9f1c; --corr: #ffffff;
+  --inv: #ffd98a; --cassa: #06d6a0; --ruota: #c39bff; --strada: #8fa3c0;
+  /* i due modi della cassa, le due forze, i ruoli del progetto, i due modelli a confronto */
+  --modo1: #38bdf8; --modo2: #f472b6; --sosp: #6d8bff; --pneu: #ff8a5c;
+  --r-dato: #ff6b6b; --r-scelta: #ff9f1c; --r-prec: #6d8bff; --r-calc: #4ade80;
+  --ridotto: #6d8bff; --completo: #e8ecf3; }
+html { font-size: clamp(13px, min(1.15vw, 2.05vh), 21px); }
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text);
+  display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+
+/* --- grafico --- */
+#canvas-strip { flex: 1 1 0%; min-height: 170px; display: flex; align-items: center; justify-content: center;
+  padding: 6px; overflow: hidden; position: relative; }
+canvas#main-canvas { background: #0d1117; border-radius: 8px; display: block; touch-action: none; }
+.aiuto-b { position: absolute; z-index: 5; width: 1.55rem; height: 1.4rem; padding: 0; background: #1d2d52;
+  border: 1px solid #4a5a80; color: #dde; border-radius: 4px; font-weight: 700; font-size: .9rem; cursor: pointer; }
+.aiuto-b:hover, .aiuto-b.on, .aiuto-p:hover, .aiuto-p.on { background: var(--hl); border-color: var(--hl); color: #fff; }
+.aiuto-p { float: right; width: 1.3rem; height: 1.15rem; padding: 0; margin: -2px 0 0 6px; background: #1d2d52; border: 1px solid #4a5a80;
+  color: #dde; border-radius: 4px; font-weight: 700; font-size: .78rem; line-height: 1; cursor: pointer; letter-spacing: 0; }
+
+/* --- divisore --- */
+#h-splitter { flex: 0 0 8px; background: var(--accent); cursor: row-resize; display: flex; align-items: center;
+  justify-content: center; user-select: none; transition: background .15s; touch-action: none; }
+#h-splitter:hover, #h-splitter.active { background: var(--hl); }
+#h-splitter::after { content: ''; width: 44px; height: 3px; border-radius: 2px; background: rgba(255,255,255,.35); }
+
+/* --- striscia dei pannelli --- */
+#bottom-strip { flex: 0 0 290px; min-height: 0; display: grid; overflow: hidden; background: var(--panel);
+  grid-template-columns: minmax(15rem, 1.05fr) minmax(15rem, 1fr) minmax(14rem, .95fr) minmax(15rem, 1.1fr); }
+#bottom-strip.chiuso { flex-basis: 0 !important; }
+@media (max-width: 1020px) { #bottom-strip { grid-template-columns: 1fr 1fr; overflow-y: auto; } }
+.panel { padding: 8px 10px; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; gap: 7px; min-height: 0; }
+.panel + .panel { border-left: 2px solid var(--accent); }
+.titolo { text-align: center; line-height: 1.25; }
+.titolo .t1 { font-size: 1.02em; font-weight: 700; color: var(--hl); }
+.titolo .t2 { font-size: .74em; color: #bbb; }
+.titolo .t3 { font-size: .56em; color: #667; }
+.section { background: var(--accent); border-radius: 8px; padding: 6px 9px 7px; }
+.section-title { font-size: .7em; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: #aab; margin-bottom: 5px; }
+.note { font-size: .76em; color: var(--muted); line-height: 1.4; }
+.note b { color: #dfe6f5; }
+
+/* --- controlli --- */
+.seg { display: flex; border-radius: 6px; overflow: hidden; border: 1px solid #4a5a80; margin: 1px 0 6px; }
+.seg button { flex: 1; border: none; border-right: 1px solid #4a5a80; background: #1d2d52; color: #dde;
+  font-size: .8em; font-weight: 600; padding: 6px 4px; cursor: pointer; white-space: nowrap; font-family: inherit; }
+.seg button:last-child { border-right: none; }
+.seg button:hover { background: #2a3d6b; }
+.seg button.on { background: var(--hl); color: #fff; }
+.riga { display: flex; align-items: center; gap: 6px; font-size: .82em; margin: 2px 0 4px; }
+.riga input[type=range] { flex: 1; min-width: 0; accent-color: var(--cur); }
+.riga .val { flex: 0 0 auto; min-width: 4.2em; text-align: right; font-family: Consolas, monospace; color: var(--dato); }
+.riga .lab { flex: 0 0 auto; min-width: 1.2em; }
+input[type=range] { height: 1.5rem; cursor: pointer; }
+.btn { background: #1d2d52; border: 1px solid #4a5a80; color: #dde; border-radius: 5px; font-size: .8em; font-family: inherit;
+  padding: 4px 10px; cursor: pointer; line-height: 1.35; }
+.btn:hover { border-color: var(--hl); }
+.btn.on { background: var(--hl); border-color: var(--hl); color: #fff; }
+.bottoni { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+.chk { font-size: .8em; display: flex; align-items: flex-start; gap: 6px; margin: 3px 0; cursor: pointer; color: #cfd6e4; line-height: 1.35; }
+.chk input { accent-color: var(--hl); margin-top: .2em; width: 1em; height: 1em; flex: 0 0 auto; }
+.due { display: flex; gap: 6px; }
+.due .seg { flex: 1; }
+.chk-riga { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; font-size: .8em; color: #cfd6e4; }
+.chk-riga .chk { font-size: 1em; margin: 1px 0; }
+.param-row { display: flex; align-items: center; gap: 5px; margin-bottom: 1px; }
+.param-row label { flex: 0 0 5.6em; font-size: .8em; text-align: right; }
+.param-row input[type=range] { flex: 1; min-width: 0; accent-color: var(--hl); }
+.param-row .val { flex: 0 0 3.4em; font-size: .78em; font-family: Consolas, monospace; color: var(--dato); text-align: right; white-space: nowrap; }
+table.tab { width: 100%; border-collapse: collapse; font-size: .78em; }
+table.tab td { padding: 2px 4px; border-bottom: 1px solid rgba(255,255,255,.08); vertical-align: top; }
+table.tab tr:last-child td { border-bottom: none; }
+table.tab td.v { font-family: Consolas, monospace; color: var(--dato); text-align: right; }
+.sw { display: inline-block; width: 18px; height: 0; border-top: 3px solid; vertical-align: middle; margin-right: 5px; }
+.sw.tr { border-top-style: dashed; }
+.pal { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: middle; margin-right: 5px; }
+
+/* --- schede di aiuto --- */
+#aiuto { position: fixed; z-index: 40; display: none; flex-direction: column; background: #111a33; border: 1px solid #4a5a80;
+  border-radius: 10px; box-shadow: 0 12px 40px rgba(0,0,0,.65); }
+#aiuto.on { display: flex; }
+#aiuto .testa { display: flex; align-items: center; gap: 10px; padding: 8px 10px 7px 14px; border-bottom: 1px solid #2c3a5e; cursor: move; touch-action: none; }
+#aiuto .testa .t { flex: 1; font-size: .9em; font-weight: 700; color: #fff; }
+#aiuto .testa button { background: #1d2d52; border: 1px solid #4a5a80; color: #dde; border-radius: 5px; font-size: .85em; padding: 2px 9px; cursor: pointer; }
+#aiuto .testa button:hover { background: var(--hl); border-color: var(--hl); color: #fff; }
+#aiuto .corpo { overflow-y: auto; padding: 4px 16px 12px; font-size: .84em; color: #c3ccdd; line-height: 1.5; }
+#aiuto h4 { font-size: 1em; color: #fff; margin: 11px 0 3px; }
+#aiuto h4 .n { color: var(--dato); margin-right: 5px; }
+#aiuto p { margin: 0 0 5px; }
+#aiuto b { color: #fff; }
+#aiuto ul { margin: 2px 0 6px 18px; }
+#aiuto li { margin-bottom: 2px; }
+#aiuto kbd { font-family: Consolas, monospace; font-size: .92em; background: #1d2d52; border: 1px solid #4a5a80; border-radius: 4px; padding: 0 5px; color: #fff; }
+#aiuto code { font-family: Consolas, monospace; font-size: .95em; color: var(--dato); }
+#aiuto .adesso { background: rgba(255,217,138,.07); border: 1px solid rgba(255,217,138,.25); border-radius: 6px; padding: 5px 9px; margin: 8px 0 2px; }
+#aiuto .adesso:empty { display: none; }
+#aiuto .katex { font-size: 1.04em; }
+/* formula su riga propria: $$...$$ nel testo di aiuto (o <p class="eqc">) */
+#aiuto .corpo .eqc { text-align: center; margin: 6px 0; }
+#aiuto .corpo .eqc .katex-display { margin: 0; }
+#scena-nota b { color: var(--dato); }
+.seg button sub { font-size: .75em; }
+#tab-letture td:first-child { color: #cfd6e4; }
+table.tab tr.sep td { border-bottom: none; padding-top: 6px; color: #aab; font-size: .88em; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; }
+.unita { color: var(--muted); font-family: 'Segoe UI', system-ui, sans-serif; }
+/* caselle corte su due colonne */
+.griglia2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+/* simbolo soprassegnato (zeta scelto): la lineetta combinante U+0304 si stacca dalla lettera */
+.sopra { text-decoration: overline; }
+/* dentro una riga in maiuscolo (titoli di sezione, tr.sep): le lettere greche restano minuscole (η, non Η) */
+.nm { text-transform: none; }
+/* </comune:stile> */
+
+/* <comune:forma> */
+/* ===================================================================
+   COMUNE: forma. L'impaginazione "a filo" delle pagine ride_* (dicembre
+   2026): una schermata sola, senza scorrere.
+     #mostra    in alto: "Questa pagina mostra che ..."
+     #centro    a sinistra la figura (#canvas-strip) con sotto il suo
+                comando (#comando); a destra il filo in passi (#filo)
+     #frase     in basso: "In una frase: ..." e il pulsante che apre la
+                modalita' libera
+     #libera    il cassetto con gli altri comandi: chiuso all'apertura
+   Si aggiunge a stile.css (tema, controlli, schede di aiuto), che resta
+   com'e'. Il meccanismo dei passi sta in filo.js.
+   =================================================================== */
+#mostra { flex: 0 0 auto; display: flex; align-items: center; gap: 16px; padding: 7px 14px 7px; background: var(--panel);
+  border-bottom: 2px solid var(--accent); }
+#mostra .che { flex: 1; font-size: 1.04em; line-height: 1.36; color: #fff; }
+#mostra .che b { color: var(--dato); font-weight: 600; }
+#mostra .et, #frase .et { color: var(--hl); font-weight: 700; text-transform: uppercase; letter-spacing: .7px; font-size: .76em; margin-right: 9px; white-space: nowrap; }
+#mostra .firma { flex: 0 0 auto; font-size: .6em; color: #7c88a0; text-align: right; line-height: 1.35; }
+#mostra .firma b { display: block; font-size: 1.25em; color: #aab4c8; font-weight: 600; }
+
+#centro { flex: 1 1 0%; min-height: 0; display: flex; }
+#col-fig { flex: 1 1 0%; min-width: 0; display: flex; flex-direction: column; }
+#comando { flex: 0 0 auto; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; padding: 2px 14px 7px; }
+#comando .nome { font-size: .86em; font-weight: 700; color: #fff; white-space: nowrap; }
+#comando .riga { flex: 1 1 14rem; margin: 0; font-size: .86em; }
+#comando .riga .val { min-width: 5.2em; font-size: 1.05em; }
+#comando .seg { margin: 0; flex: 0 0 auto; }
+#comando .seg button { padding: 4px 9px; }
+#comando .aiuto-p, #frase .aiuto-p, #filo .aiuto-p { float: none; margin: 0; flex: 0 0 auto; }
+
+/* --- il filo: i passi numerati --- */
+#filo { flex: 0 0 clamp(17.5rem, 28vw, 27rem); min-height: 0; overflow-y: auto; background: var(--panel);
+  border-left: 2px solid var(--accent); padding: 8px 10px 10px; display: flex; flex-direction: column; gap: 7px; }
+#filo .capo { display: flex; align-items: center; gap: 8px; font-size: .7em; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 1px; color: #aab; }
+#filo .capo span { flex: 1; }
+.passo { border: 1px solid transparent; border-left: 4px solid #3a4c78; border-radius: 6px; background: rgba(15,52,96,.5);
+  padding: 6px 9px 7px; cursor: pointer; transition: background .15s, border-color .15s; }
+.passo:hover { border-left-color: var(--dato); }
+.passo.on { border-color: var(--hl); border-left-color: var(--hl); background: var(--accent); cursor: default; }
+.passo .tit { display: flex; align-items: baseline; gap: 8px; font-weight: 700; font-size: .93em; color: #c9d2e4; line-height: 1.3; }
+.passo.on .tit { color: #fff; }
+.passo .tit .n { flex: 0 0 auto; color: var(--dato); font-family: Consolas, monospace; }
+.passo .corpo { font-size: .8em; line-height: 1.43; color: #aab4c8; }
+.passo.on .corpo { color: #dfe6f5; }
+.passo .corpo > div { margin-top: 4px; }
+.passo .corpo > div:empty { display: none; }
+.passo .corpo b { color: #fff; }
+.passo .corpo .et { font-weight: 700; text-transform: uppercase; font-size: .84em; letter-spacing: .6px; margin-right: 6px; }
+.passo .fai .et { color: var(--cur); }
+.passo .guarda .et { color: var(--dato); }
+/* se i passi non stanno tutti nella colonna, quelli non attivi mostrano solo il titolo */
+#filo.compatto .passo:not(.on) .corpo { display: none; }
+
+/* --- in una frase, e il cassetto della modalita' libera --- */
+#frase { flex: 0 0 auto; display: flex; align-items: center; gap: 12px; padding: 6px 14px; background: var(--panel);
+  border-top: 2px solid var(--accent); }
+#frase .f { flex: 1; font-size: .93em; line-height: 1.36; color: #fff; }
+#frase .f b { color: var(--dato); font-weight: 600; }
+#b-libera { white-space: nowrap; }
+#libera { flex: 0 0 auto; display: none; flex-wrap: wrap; align-items: stretch; gap: 8px 10px; padding: 8px 14px 10px;
+  background: var(--panel); border-top: 1px solid var(--accent); max-height: 42vh; overflow-y: auto; }
+#libera.on { display: flex; }
+#libera .section { flex: 1 1 15rem; min-width: 0; }
+#libera .section.stretta { flex: 0 1 13rem; }
+#libera .seg { margin-bottom: 2px; }
+
+/* formule scritte in HTML nei testi del filo: le variabili in corsivo con le grazie (un corsivo vero,
+   non il carattere matematico inclinato a forza), un po' staccate da cio' che le circonda */
+.passo i, #mostra i, #frase i, #comando i, #libera i { font-family: Cambria, Georgia, 'Times New Roman', serif; font-style: italic;
+  font-size: 1.07em; padding: 0 .07em 0 .03em; }
+.passo i sub, #mostra i sub, #frase i sub, #libera i sub { font-size: .7em; }
+@media (max-width: 900px) { #centro { flex-direction: column; } #filo { flex: 0 0 34vh; border-left: none; border-top: 2px solid var(--accent); } }
+/* </comune:forma> */
+
+/* ===================================================================
+   PAGINA: quel poco di stile che serve solo qui
+   =================================================================== */
+#seg-modo button { padding: 4px 11px; }
+#comando .tempo { flex: 1 1 8rem; font-size: .76em; color: var(--muted); line-height: 1.3; }
+</style>
+</head>
+<body>
+
+<!-- ===================================================================
+     PAGINA: ossatura. In alto che cosa mostra la pagina; al centro la
+     figura (la mappa delle frequenze e, sotto, i tre modelli che si
+     muovono) con il suo comando, e a destra il filo; in basso la frase da
+     ricordare e il cassetto della modalita' libera.
+     =================================================================== -->
+<div id="mostra">
+  <div class="che"><span class="et">Questa pagina mostra che</span>le quattro frequenze proprie del veicolo completo si ritrovano, a meno di pochi punti percentuali, con due modelli a due gradi di libertà, e <b>chi stima che cosa</b>: il quarter car non è «il modello delle frequenze alte».</div>
+  <div class="firma"><b>Ride · chi stima che cosa</b>Prof. M. Gabiccini &mdash; Dinamica del Veicolo<br>&copy; 2026 Tutti i diritti riservati</div>
+</div>
+
+<div id="centro">
+  <div id="col-fig">
+    <div id="canvas-strip">
+      <canvas id="main-canvas"></canvas>
+      <button class="aiuto-b" data-aiuto="mappa" title="che cosa si vede nella mappa delle frequenze">?</button>
+      <button class="aiuto-b" data-aiuto="completo" title="che cosa si vede in questo disegno">?</button>
+      <button class="aiuto-b" data-aiuto="duegdl" title="che cosa si vede in questo disegno">?</button>
+      <button class="aiuto-b" data-aiuto="quarter" title="che cosa si vede in questo disegno">?</button>
+    </div>
+    <div id="comando">
+      <span class="nome">il modo che si muove</span>
+      <div class="seg" id="seg-modo">
+        <button data-m="scuot" title="modo di cassa: gli assali salgono e scendono insieme">scuotimento</button>
+        <button data-m="becc" title="modo di cassa: un assale sale mentre l'altro scende">beccheggio</button>
+        <button data-m="post" title="modo di ruota: saltella l'assale posteriore">ruote posteriori</button>
+        <button data-m="ant" title="modo di ruota: saltella l'assale anteriore">ruote anteriori</button>
+      </div>
+      <button class="btn" id="b-pausa" title="ferma o riavvia il moto (barra spaziatrice)">pausa</button>
+      <span class="tempo" id="tempo-nota"></span>
+      <button class="aiuto-p" data-aiuto="modo" title="che cosa fa questo comando">?</button>
+    </div>
+  </div>
+
+  <aside id="filo">
+    <div class="capo"><span>Segui i passi</span><button class="aiuto-p" data-aiuto="filo" title="come si usa la pagina">?</button></div>
+    <div id="filo-passi"></div>
+  </aside>
+</div>
+
+<div id="frase">
+  <div class="f"><span class="et">In una frase</span>Il 2 gdl di cassa rinuncia alle ruote e tiene scuotimento e beccheggio; il quarter car rinuncia al beccheggio e tiene una frequenza bassa e una alta. <b>Lo scuotimento lo stimano tutti e due.</b></div>
+  <button class="btn" id="b-libera" title="apre gli altri comandi (tasto 0)">esplora liberamente ▾</button>
+</div>
+
+<div id="libera">
+  <div class="section">
+    <div class="section-title">Molle più rigide: i due gruppi si avvicinano<button class="aiuto-p" data-aiuto="pk" title="che cosa cambia irrigidendo le molle">?</button></div>
+    <div class="riga">
+      <span class="lab"><i>p</i>/<i>k</i></span>
+      <input type="range" id="pk-slider" min="1.5" max="12" step="0.1" aria-label="rapporto fra la rigidezza dei pneumatici e quella delle molle">
+      <span class="val" id="pk-val"></span>
+    </div>
+    <div class="seg" id="seg-pk">
+      <button data-pk="corso" title="il veicolo del corso: pneumatici 9.4 volte più rigidi delle molle">il corso: 9.4</button>
+      <button data-pk="6" title="molle più rigide di quelle del corso">6</button>
+      <button data-pk="3" title="molle molto rigide">3</button>
+      <button data-pk="1.5" title="molle da vettura da corsa">da corsa: 1.5</button>
+    </div>
+    <div class="note" id="pk-nota"></div>
+  </div>
+  <div class="section">
+    <div class="section-title">Il tempo dell'animazione</div>
+    <div class="seg" id="seg-rip">
+      <button data-r="1" title="la velocità normale della pagina">normale</button>
+      <button data-r="0.5" title="tutto due volte più lento">2 volte più lento</button>
+      <button data-r="0.25" title="tutto quattro volte più lento">4 volte più lento</button>
+    </div>
+    <div class="note">Cambia solo quanto in fretta si muovono i disegni. I modi di ruota sono già mostrati al rallentatore: a 12 Hz non si vedrebbe niente.</div>
+  </div>
+  <div class="section stretta">
+    <div class="section-title">Da capo</div>
+    <div class="bottoni">
+      <button class="btn" id="b-corso" title="rimette le molle del corso e la velocità normale">torna ai valori del corso</button>
+    </div>
+  </div>
+</div>
+
+<!-- <comune:aiuto-html> -->
+<!-- COMUNE: ossatura. La scheda di aiuto: una sola, riempita dal <template id="aiuto-..."> del "?" premuto -->
+<div id="aiuto"><div class="testa" title="trascina per spostare"><span class="t"></span><button class="x" title="chiudi (Esc)">&#10005;</button></div><div class="corpo"></div></div>
+<!-- </comune:aiuto-html> -->
+
+<!-- ===================================================================
+     PAGINA: i testi di aiuto. Un <template id="aiuto-ID"> per ogni "?"
+     (data-aiuto="ID"). Le formule fra dollari le compone KaTeX.
+     =================================================================== -->
+
+<template id="aiuto-mappa" data-titolo="La mappa delle frequenze proprie">
+<h4><span class="n">1</span>Che cosa si vede</h4>
+<p>In alto <b>tutta la banda</b>: l'asse delle frequenze da 0.5 a 30 Hz, in scala logaritmica, con le quattro frequenze proprie del veicolo completo (i pallini bianchi). Cadono in due gruppi: i modi di cassa (riquadro verde) e i modi di ruota (riquadro viola).</p>
+<p>Sotto, <b>due lenti</b>: ciascuna ingrandisce un gruppo. Dentro ogni lente tre righe, una per modello: il veicolo completo (i valori veri), il 2 gdl di cassa, il quarter car.</p>
+<h4><span class="n">2</span>Come si legge</h4>
+<p>Ogni pallino è una frequenza propria; sotto c'è il suo valore in hertz. Dai valori veri scende una linea tratteggiata: <b>lo scarto di un modello è la distanza del suo pallino da quella linea</b> (il segmento colorato), ed è scritto in percento. Un cerchio vuoto dice che quel modello quel modo non ce l'ha.</p>
+<p>Le due lenti ingrandiscono allo stesso modo: la stessa distanza vuol dire lo stesso scarto percentuale, a sinistra come a destra.</p>
+<h4><span class="n">3</span>Quali frequenze sono</h4>
+<p>Il veicolo ha i suoi ammortizzatori. Per ogni modello si cercano le radici $s_i$ di $\det(s^2 M + s\,C + K) = 0$; la frequenza propria è</p>
+<p>$$f_i = \frac{|s_i|}{2\pi}$$</p>
+<p>ed è lo stesso conto per i tre modelli. I numeri del veicolo completo sono quelli della slide: 1.18, 1.28, 12.2 e 12.3 Hz.</p>
+<h4><span class="n">4</span>Con il mouse</h4>
+<p>Toccando un pallino (o il suo nome) i tre modelli in basso si muovono in quel modo.</p>
+</template>
+
+<template id="aiuto-completo" data-titolo="Il veicolo completo: 4 gradi di libertà">
+<h4><span class="n">1</span>Che cosa si vede</h4>
+<p>Il veicolo visto di fianco, con l'avantreno a destra. La cassa (verde) ha due gradi di libertà, lo spostamento verticale $z_s$ e il beccheggio $\theta$; le due masse non sospese (viola), una per assale, hanno gli spostamenti $y_1$ e $y_2$. Fra cassa e ruote molle e ammortizzatori, fra ruote e strada i pneumatici.</p>
+<h4><span class="n">2</span>Come si muove</h4>
+<p>Nel modo scelto. <b>La forma e le fasi sono quelle vere</b>; l'ampiezza è esagerata e tenuta costante per vedere bene la forma (nella realtà, con questi ammortizzatori, il moto si spegne in una o due oscillazioni). I modi di ruota sono mostrati al rallentatore.</p>
+<h4><span class="n">3</span>Che cosa guardare</h4>
+<ul>
+<li><b>modi di cassa</b>: le ruote si spostano circa un decimo della cassa. I pneumatici quasi non si deformano: è la ragione per cui si possono dire rigidi;</li>
+<li><b>modi di ruota</b>: saltella un assale alla volta e la cassa si sposta meno di un decimo della ruota. È la ragione per cui, a quelle frequenze, il beccheggio non conta.</li>
+</ul>
+</template>
+
+<template id="aiuto-duegdl" data-titolo="Il 2 gdl di cassa: pneumatici rigidi">
+<h4><span class="n">1</span>Che cosa tiene, che cosa trascura</h4>
+<p>Tiene la cassa con i suoi due gradi di libertà, $z_s$ e $\theta$: quindi <b>scuotimento e beccheggio</b>. Trascura le ruote: i pneumatici sono rigidi, le masse non sospese restano attaccate alla strada (nel disegno le molle poggiano direttamente a terra).</p>
+<h4><span class="n">2</span>Quanto sbaglia</h4>
+<p>Sul veicolo del corso dà 1.21 e 1.31 Hz invece di 1.18 e 1.28: circa il 3 % in più. Le frequenze vengono alte perché nel veicolo vero molla e pneumatico lavorano in serie, e insieme sono più cedevoli della molla da sola. Per lo stesso motivo sovrastima lo smorzamento: sullo scuotimento $\zeta = 0.357$ invece di 0.310.</p>
+<h4><span class="n">3</span>A che cosa serve</h4>
+<p>È il modello delle vibrazioni <b>libere</b>: è l'unico dei due che ha il beccheggio, quindi i nodi. Da lui vengono le molle.</p>
+<h4><span class="n">4</span>Quando resta fermo</h4>
+<p>Se si sceglie un modo di ruota: le ruote non le ha, e su quelle due frequenze non dice niente.</p>
+</template>
+
+<template id="aiuto-quarter" data-titolo="Il quarter car: tutto il veicolo">
+<h4><span class="n">1</span>Non è un quarto di veicolo</h4>
+<p>È il veicolo completo a cui si toglie il beccheggio, con i due assali che si muovono insieme. Le sue due masse sono $m_s$, la cassa intera, e $m_n = m_{n1} + m_{n2}$, le masse non sospese dei due assali; così $k = k_1 + k_2$, $c = c_1 + c_2$, $p = p_1 + p_2$.</p>
+<h4><span class="n">2</span>Che cosa tiene, che cosa trascura</h4>
+<p>Tiene la cassa che trasla e le ruote: quindi <b>una frequenza bassa e una alta</b>. Trascura il beccheggio e lo sfasamento fra gli assali.</p>
+<h4><span class="n">3</span>Quanto sbaglia</h4>
+<p>Sul veicolo del corso la frequenza bassa è 1.19 Hz contro 1.18 dello scuotimento (+1.3 %), e $\zeta = 0.315$ contro 0.310: i pneumatici li ha, e sullo scuotimento è più preciso del 2 gdl di cassa. Viene appena alta perché nel veicolo vero lo scuotimento porta con sé un po' di beccheggio. La frequenza alta, 12.26 Hz, cade fra le due di ruota (12.20 e 12.28).</p>
+<h4><span class="n">4</span>A che cosa serve</h4>
+<p>Copre tutta la banda, dalla cassa alle ruote: è il modello delle vibrazioni <b>forzate</b>, e da lui vengono gli ammortizzatori.</p>
+<h4><span class="n">5</span>Il disegno</h4>
+<p>Le due curve a sinistra delle masse sono la storia degli spostamenti di cassa ($z$, verde) e ruote ($y$, viola): si vede quale dei due si muove di più e con che ritardo. Se si sceglie il beccheggio il modello resta fermo: quel modo non ce l'ha.</p>
+</template>
+
+<template id="aiuto-modo" data-titolo="Il modo che si muove">
+<h4><span class="n">1</span>Che cosa fa</h4>
+<p>I quattro pulsanti scelgono uno dei quattro modi del veicolo completo; lo stesso si fa toccando un pallino nella mappa. <b>Pausa</b> (o la barra spaziatrice) ferma il moto.</p>
+<h4><span class="n">2</span>Che cosa cambia nella figura</h4>
+<p>I tre disegni in basso si muovono ciascuno nel modo che corrisponde a quello scelto. Se un modello quel modo non ce l'ha, resta fermo e lo dice. Nella mappa il modo scelto e le sue stime sono cerchiati.</p>
+<h4><span class="n">3</span>Il tempo</h4>
+<p>I tre disegni vanno allo stesso passo, per confrontare le forme: le frequenze di ciascuno, che differiscono di poco, sono scritte sopra. I modi di cassa sono in tempo reale, quelli di ruota al rallentatore.</p>
+</template>
+
+<template id="aiuto-filo" data-titolo="Come si usa la pagina">
+<h4><span class="n">1</span>I passi</h4>
+<p>La figura è sempre la stessa. I passi a destra la raccontano in ordine: ognuno dice che cosa <b>fare</b> e che cosa <b>guardare</b>, e mette in evidenza la parte della figura di cui parla (il resto viene scurito, ma resta dov'è). Si passa da un passo all'altro toccandolo, con i tasti <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> o con le frecce.</p>
+<h4><span class="n">2</span>I «?»</h4>
+<p>La mappa, ogni disegno e ogni comando hanno il loro «?», che spiega che cosa si vede e come si legge. La scheda si sposta trascinandone la testata e si chiude con <kbd>Esc</kbd>.</p>
+<h4><span class="n">3</span>Esplora liberamente</h4>
+<p>Il pulsante in basso a destra (tasto <kbd>0</kbd>) toglie l'evidenza e apre gli altri comandi: molle più rigide, il rallentatore. «Torna ai valori del corso» rimette tutto com'era.</p>
+</template>
+
+<template id="aiuto-pk" data-titolo="Molle più rigide">
+<h4><span class="n">1</span>Che cosa fa il cursore</h4>
+<p>Cambia il rapporto $p/k$ fra la rigidezza dei pneumatici e quella delle molle. Restano fermi pneumatici e masse; le molle dei due assali cambiano nella stessa proporzione, e gli ammortizzatori le seguono, in modo che lo smorzamento chiesto resti quello del corso. Le auto stradali hanno $p$ fra 6 e 12 volte $k$; il veicolo del corso 9.4; una vettura da corsa, con molle molto rigide, anche 1.5.</p>
+<h4><span class="n">2</span>Che cosa guardare</h4>
+<ul>
+<li>nell'asse in alto i due gruppi <b>si avvicinano</b>: da 10 volte a meno di 6;</li>
+<li>il <b>2 gdl di cassa peggiora</b> in fretta: con $p = 1.5\,k$ sbaglia lo scuotimento del 26 %. I pneumatici non sono più rigidi rispetto alle molle, e nei modi di cassa le ruote si muovono quasi metà della cassa;</li>
+<li>il <b>quarter car regge</b>: resta attorno al 2 %, perché i pneumatici li ha.</li>
+</ul>
+<h4><span class="n">3</span>La morale</h4>
+<p>I due modelli ridotti valgono perché i due gruppi di frequenze sono lontani, cioè perché $p \gg k$ e $m_s \gg m_n$. Con le molle di un'auto stradale è così.</p>
+</template>
+
+<script>
+// <comune:nocciolo>
+// ===================================================================
+//  COMUNE: nocciolo. I modelli del capitolo Ride, uguali in tutte le pagine
+//  ride_*: stesse formule di graph/modelli.py, quarter_car.py, tenuta.py.
+//  Niente DOM qui dentro: solo numeri. Unita' SI: kg, m, N/m, N s/m, s.
+//
+//  Convenzioni (le stesse delle slide):
+//   * spostamenti dall'equilibrio statico, positivi verso l'alto;
+//   * beccheggio theta positivo quando l'avantreno sale:
+//       z_1 = z_s + a_1 theta (assale anteriore),  z_2 = z_s - a_2 theta (posteriore);
+//   * coordinata xi lungo la cassa, origine in G_s, POSITIVA VERSO L'AVANTRENO;
+//     nodo di un modo (Z_s, 1):  d = -Z_s  (d < 0: dietro G_s; d > 0: davanti);
+//   * modo 1 = frequenza piu' bassa.
+// ===================================================================
+
+// -------------------------------------------------------------------
+//  <modello>  Il veicolo del corso. Stessi numeri di graph/veicolo.py:
+//  se cambiano la', vanno cambiati anche qui (in tutte le pagine ride_*).
+// -------------------------------------------------------------------
+const VEICOLO = Object.freeze({
+  ms: 1000,      // massa sospesa
+  Jy: 1620,      // inerzia di beccheggio della massa sospesa, rispetto a G_s
+  a1: 1.2,       // semipasso anteriore
+  a2: 1.5,       // semipasso posteriore
+  k1: 31500,     // rigidezza delle sospensioni anteriori (assale)
+  k2: 28000,     // rigidezza delle sospensioni posteriori (assale)
+  beta: 0.0936,  // smorzamento proporzionale, c_i = beta k_i
+  mn1: 50,       // massa non sospesa anteriore (assale)
+  mn2: 50,       // massa non sospesa posteriore (assale)
+  p1: 280000,    // rigidezza verticale dei pneumatici anteriori (assale)
+  p2: 280000,    // rigidezza verticale dei pneumatici posteriori (assale)
+});
+// -------------------------------------------------------------------
+//  </modello>
+// -------------------------------------------------------------------
+
+const DUEPI = 2 * Math.PI;
+const G_ACC = 9.81;                 // m/s^2: serve solo ai carichi statici
+const BANDA = Object.freeze([0.25, 25]);   // Hz: la banda del ride, su cui si calcolano i valori efficaci
+const STRADA_B = 6.4e-7;            // m: strada di riferimento, spettro delle altezze S_g(s) = B / s^2
+                                    // (classe B della ISO 8608: 64e-6 m^3 a 0.1 cicli/m)
+
+// grandezze derivate di un veicolo v (stessi nomi di graph/veicolo.py). Se v porta c1, c2
+// espliciti valgono quelli; altrimenti lo smorzamento e' proporzionale, c_i = beta k_i
+function derivati(v) {
+  const l = v.a1 + v.a2;
+  return {
+    l, rho: v.Jy / (v.ms * v.a1 * v.a2), eta: v.k1 * v.a1 / (v.k2 * v.a2),
+    k: v.k1 + v.k2, mn: v.mn1 + v.mn2, p: v.p1 + v.p2,
+    c1: v.c1 !== undefined ? v.c1 : v.beta * v.k1, c2: v.c2 !== undefined ? v.c2 : v.beta * v.k2,
+    ms1: v.ms * v.a2 / l, ms2: v.ms * v.a1 / l,          // masse sospese per assale
+  };
+}
+// il quarter car "a veicolo intero" (i totali) e quello di un assale (i = 1 anteriore, 2 posteriore)
+function qcIntero(v) { const D = derivati(v); return { ms: v.ms, mn: D.mn, k: D.k, p: D.p }; }
+function qcAssale(v, i) {
+  const D = derivati(v);
+  return i === 1 ? { ms: D.ms1, mn: v.mn1, k: v.k1, p: v.p1 } : { ms: D.ms2, mn: v.mn2, k: v.k2, p: v.p2 };
+}
+const QC0 = Object.freeze(qcIntero(VEICOLO));
+
+// -------------------------------------------------------------------
+//  Numeri complessi come coppie [re, im]
+// -------------------------------------------------------------------
+const Cx = {
+  som: (a, b) => [a[0] + b[0], a[1] + b[1]],
+  dif: (a, b) => [a[0] - b[0], a[1] - b[1]],
+  per: (a, b) => [a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]],
+  div: (a, b) => { const m = b[0] * b[0] + b[1] * b[1]; return [(a[0] * b[0] + a[1] * b[1]) / m, (a[1] * b[0] - a[0] * b[1]) / m]; },
+  scala: (a, k) => [a[0] * k, a[1] * k],
+  mod: a => Math.hypot(a[0], a[1]),
+  arg: a => Math.atan2(a[1], a[0]),
+  con: a => [a[0], -a[1]],
+  esp: t => [Math.cos(t), Math.sin(t)],                                   // e^{i t}, t reale
+  exp: z => { const e = Math.exp(z[0]); return [e * Math.cos(z[1]), e * Math.sin(z[1])]; },
+};
+
+// -------------------------------------------------------------------
+//  Quarter car: vibrazioni forzate (z cassa, y ruota, h strada).
+//    ms z'' = -k (z - y) - c (z' - y')
+//    mn y'' = +k (z - y) + c (z' - y') - p (y - h)
+//  A regime, h = H e^{i Om t}:
+//    Delta = d + i c Om e
+//    d = ms mn Om^4 - [(p + k) ms + k mn] Om^2 + p k     (= 0: risonanze a c = 0)
+//    e = p - (ms + mn) Om^2                              (= 0: risonanza a c = infinito)
+//    Z/H = p (k + i c Om) / Delta,   Y/H = p (k - ms Om^2 + i c Om) / Delta
+//    N/(pH) = 1 - Y/H                (N: variazione del carico a terra)
+//  q = { ms, mn, k, p };  x = Om^2
+// -------------------------------------------------------------------
+const QC = {
+  d(x, q) { return q.ms * q.mn * x * x - ((q.p + q.k) * q.ms + q.k * q.mn) * x + q.p * q.k; },
+  e(x, q) { return q.p - (q.ms + q.mn) * x; },
+
+  // accelerazione della cassa per unita' di ampiezza della strada, Om^2 |Z/H| [1/s^2]; c = Infinity ammesso
+  accel(Om, c, q) {
+    const x = Om * Om, d = this.d(x, q), e = this.e(x, q);
+    if (c === Infinity) return q.p * x / Math.abs(e);
+    return q.p * x * Math.sqrt((q.k * q.k + c * c * x) / (d * d + c * c * x * e * e));
+  },
+
+  // FRF: moduli e fasi di Z/H e Y/H. Fasi continue a partire da 0: negative = ritardo sulla strada
+  frf(Om, c, q) {
+    const x = Om * Om, d = this.d(x, q), e = this.e(x, q), im = c * Om * e, mD = Math.hypot(d, im);
+    let th = Math.atan2(im, d); if (th < 0) th += DUEPI;        // fase di Delta: cresce da 0 a 2 pi
+    return {
+      mZ: q.p * Math.hypot(q.k, c * Om) / mD, fZ: Math.atan2(c * Om, q.k) - th,
+      mY: q.p * Math.hypot(q.k - q.ms * x, c * Om) / mD, fY: Math.atan2(c * Om, q.k - q.ms * x) - th,
+    };
+  },
+
+  // formula chiusa di c_opt: tangente orizzontale in A, ricavata con mn = 0 (li' c_opt Om_A = k)
+  cOpt(q) { return Math.sqrt(q.ms * q.k / 2) * Math.sqrt((q.p + 2 * q.k) / q.p); },
+
+  // fattore di smorzamento "a 1 gdl": la cassa su k e c, con le ruote ferme
+  zeta1(c, q) { return c / (2 * Math.sqrt(q.k * q.ms)); },
+
+  // punti invarianti: d^2 = k^2 e^2. Ramo d = k e: O (Om = 0) e B (Om^2 = p/mn);
+  // ramo d = -k e: A e C, radici di ms mn x^2 - [(p + 2k) ms + 2 k mn] x + 2 p k = 0.
+  // Il livello non dipende da c: e' quello della curva con c = infinito
+  invarianti(q) {
+    const a = q.ms * q.mn, b = (q.p + 2 * q.k) * q.ms + 2 * q.k * q.mn, c0 = 2 * q.p * q.k;
+    const r = Math.sqrt(b * b - 4 * a * c0), xA = 2 * c0 / (b + r), xC = (b + r) / (2 * a), xB = q.p / q.mn;
+    const pt = (nome, x) => ({ nome, Om: Math.sqrt(x), f: Math.sqrt(x) / DUEPI, a: q.p * x / Math.abs(this.e(x, q)) });
+    return { O: { nome: 'O', Om: 0, f: 0, a: 0 }, A: pt('A', xA), B: pt('B', xB), C: pt('C', xC) };
+  },
+
+  // pulsazioni di risonanza: a c = 0 le due radici di d (w1 cassa, w2 ruota), a c = infinito la radice di e
+  risonanze(q) {
+    const S = q.k / q.ms + (q.p + q.k) / q.mn, P = q.p * q.k / (q.ms * q.mn), r = Math.sqrt(S * S - 4 * P);
+    return { w1: Math.sqrt(2 * P / (S + r)), w2: Math.sqrt((S + r) / 2), winf: Math.sqrt(q.p / (q.ms + q.mn)) };
+  },
+
+  // pendenza della curva dell'accelerazione, d(Om^2 |Z/H|)/dOm [1/s], in forma chiusa (c finito)
+  pendenza(Om, c, q) {
+    const x = Om * Om, d = this.d(x, q), e = this.e(x, q), c2 = c * c;
+    const d1 = 2 * q.ms * q.mn * x - ((q.p + q.k) * q.ms + q.k * q.mn), e1 = -(q.ms + q.mn);
+    const N = x * x * (q.k * q.k + c2 * x), D = d * d + c2 * x * e * e;
+    const N1 = 2 * q.k * q.k * x + 3 * c2 * x * x, D1 = 2 * d * d1 + c2 * e * e + 2 * c2 * x * e * e1;
+    const F = q.p * q.p * N / D, F1 = q.p * q.p * (N1 * D - N * D1) / (D * D);   // F = a^2 e sua derivata in x
+    return Om * F1 / Math.sqrt(F);                                               // da/dOm = (dF/dx) 2 Om / (2 a)
+  },
+
+  // il c che da' davvero tangente orizzontale in A, con la massa non sospesa mn (bisezione sulla pendenza)
+  cTangente(q) {
+    const OmA = this.invarianti(q).A.Om, co = this.cOpt(q);
+    let lo = 0.05 * co, hi = 20 * co;
+    if (!(this.pendenza(OmA, lo, q) < 0 && this.pendenza(OmA, hi, q) > 0)) return NaN;
+    for (let n = 0; n < 80; n++) { const m = Math.sqrt(lo * hi); if (this.pendenza(OmA, m, q) < 0) lo = m; else hi = m; }
+    return Math.sqrt(lo * hi);
+  },
+
+  // modi del quarter car smorzato: radici di
+  //   ms mn mu^4 + c (ms + mn) mu^3 + [(p + k) ms + k mn] mu^2 + c p mu + p k = 0
+  // (Durand-Kerner sul polinomio riscalato). Ogni coppia complessa mu = -zeta w +- i w sqrt(1 - zeta^2)
+  // da' un modo oscillante { w, zeta, wd }; due radici reali fanno un modo sovrasmorzato (zeta >= 1).
+  // Uscita in ordine di w crescente: con due modi oscillanti, prima la cassa e poi la ruota
+  modi(c, q) {
+    const a4 = q.ms * q.mn, s = Math.pow(q.p * q.k / a4, 0.25);
+    const b3 = c * (q.ms + q.mn) / (a4 * s), b2 = ((q.p + q.k) * q.ms + q.k * q.mn) / (a4 * s * s), b1 = c * q.p / (a4 * s * s * s);
+    const pol = z => {                                           // z^4 + b3 z^3 + b2 z^2 + b1 z + 1
+      let re = z[0] + b3, im = z[1], t;
+      t = re * z[0] - im * z[1] + b2; im = re * z[1] + im * z[0]; re = t;
+      t = re * z[0] - im * z[1] + b1; im = re * z[1] + im * z[0]; re = t;
+      t = re * z[0] - im * z[1] + 1; im = re * z[1] + im * z[0]; re = t;
+      return [re, im];
+    };
+    let r = [[1, 0], [0.4, 0.9], [-0.65, 0.72], [-0.908, -0.297]];
+    for (let it = 0; it < 600; it++) {
+      let passo = 0;
+      const nr = r.map((zi, i) => {
+        let den = [1, 0];
+        r.forEach((zj, j) => { if (j !== i) { const dx = zi[0] - zj[0], dy = zi[1] - zj[1]; den = [den[0] * dx - den[1] * dy, den[0] * dy + den[1] * dx]; } });
+        const f = pol(zi), m2 = den[0] * den[0] + den[1] * den[1];
+        const co = m2 > 0 ? [(f[0] * den[0] + f[1] * den[1]) / m2, (f[1] * den[0] - f[0] * den[1]) / m2] : [0, 0];
+        passo = Math.max(passo, Math.hypot(co[0], co[1]));
+        return [zi[0] - co[0], zi[1] - co[1]];
+      });
+      r = nr;
+      if (passo < 1e-14) break;
+    }
+    const modi = [], reali = [];
+    for (const z of r) {
+      const w = Math.hypot(z[0], z[1]) * s;
+      if (z[1] > 1e-7 * Math.hypot(z[0], z[1])) modi.push({ w, zeta: -z[0] * s / w, wd: z[1] * s, oscilla: true });
+      else if (Math.abs(z[1]) <= 1e-7 * Math.hypot(z[0], z[1])) reali.push(-z[0] * s);
+    }
+    reali.sort((a, b) => a - b);
+    for (let i = 0; i + 1 < reali.length; i += 2) {
+      const w = Math.sqrt(reali[i] * reali[i + 1]);
+      modi.push({ w, zeta: (reali[i] + reali[i + 1]) / (2 * w), wd: 0, oscilla: false });
+    }
+    return modi.sort((a, b) => a.w - b.w);
+  },
+
+  // massimi locali di una funzione della frequenza f [Hz] fra f0 e f1: griglia logaritmica e sezione aurea
+  massimi(fun, f0 = 0.02, f1 = 80, N = 2400) {
+    const r = Math.log(f1 / f0), fn = i => f0 * Math.exp(r * i / N), g = 0.6180339887498949, res = [];
+    let p0 = fun(fn(0)), p1 = fun(fn(1));
+    for (let i = 1; i < N; i++) {
+      const p2 = fun(fn(i + 1));
+      if (p1 > p0 && p1 >= p2) {
+        let lo = fn(i - 1), hi = fn(i + 1);
+        for (let n = 0; n < 60; n++) { const u = hi - g * (hi - lo), v = lo + g * (hi - lo); if (fun(u) > fun(v)) hi = v; else lo = u; }
+        res.push({ f: (lo + hi) / 2, v: fun((lo + hi) / 2) });
+      }
+      p0 = p1; p1 = p2;
+    }
+    return res;
+  },
+
+  // ---------------- carico a terra (tenuta di strada) e inerter ----------------
+  // FRF complesse Z/H, Y/H e N/(pH) = 1 - Y/H. q.b: inertanza di un eventuale inerter [kg],
+  // in parallelo a molla e ammortizzatore (la rigidezza diventa k - b Om^2)
+  frfC(Om, c, q) {
+    const x = Om * Om, B = [q.k - (q.b || 0) * x, c * Om], A = [B[0] - q.ms * x, B[1]], C = [B[0] + q.p - q.mn * x, B[1]];
+    const D = Cx.dif(Cx.per(A, C), Cx.per(B, B)), Y = Cx.scala(Cx.div(A, D), q.p);
+    return { Z: Cx.scala(Cx.div(B, D), q.p), Y, N: [1 - Y[0], -Y[1]] };
+  },
+  // accelerazione della cassa come accel(), ma con l'eventuale inerter q.b (c finito)
+  accelB(Om, c, q) { return q.b ? Om * Om * Cx.mod(this.frfC(Om, c, q).Z) : this.accel(Om, c, q); },
+
+  // ampiezza della variazione del carico a terra per unita' di pH, |N/(pH)|; c = Infinity ammesso.
+  //   N/(pH) = Om^2 [ms mn Om^2 - k (ms + mn) - i c Om (ms + mn)] / Delta
+  carico(Om, c, q) {
+    const x = Om * Om, kk = q.k - (q.b || 0) * x, M = q.ms + q.mn;
+    const d = q.ms * q.mn * x * x - ((q.p + kk) * q.ms + kk * q.mn) * x + q.p * kk, e = q.p - M * x;
+    if (c === Infinity) return x * M / Math.abs(e);
+    const n1 = q.ms * q.mn * x - kk * M;
+    return x * Math.sqrt((n1 * n1 + c * c * x * M * M) / (d * d + c * c * x * e * e));
+  },
+
+  // punti invarianti del diagramma del carico: O, A^ e B^ (tre, non quattro). Livello = curva c = infinito
+  invariantiCarico(q) {
+    const M = q.ms + q.mn, a = 2 * M * q.ms * q.mn, b = -(q.p * q.ms * (q.ms + 2 * q.mn) + 2 * q.k * M * M), c0 = 2 * q.k * M * q.p;
+    const r = Math.sqrt(b * b - 4 * a * c0), xA = 2 * c0 / (-b + r), xB = (-b + r) / (2 * a);
+    const pt = (nome, x) => ({ nome, Om: Math.sqrt(x), f: Math.sqrt(x) / DUEPI, n: x * M / Math.abs(this.e(x, q)) });
+    return { O: { nome: 'O', Om: 0, f: 0, n: 0 }, A: pt('Â', xA), B: pt('B̂', xB) };
+  },
+
+  // valori efficaci sulla strada di riferimento (spettro delle altezze 1/f^2 nella banda), a meno del
+  // livello della strada: { a: accelerazione della cassa, n: variazione del carico } per unita' di
+  // radice del livello. Con Strada.livello(u) diventano m/s^2 e N.
+  efficaci(c, q, banda = BANDA, n = 1201) {
+    return { a: Strada.efficace(f => this.accelB(DUEPI * f, c, q), banda, n),
+      n: q.p * Strada.efficace(f => this.carico(DUEPI * f, c, q), banda, n) };
+  },
+  // gli smorzamenti che rendono minimi i due valori efficaci: forma chiusa (banda infinita) ...
+  cMinChiusi(q) {
+    const M = q.ms + q.mn, ca2 = q.k * q.k * M / q.p;
+    return { ca: Math.sqrt(ca2), cn: Math.sqrt(ca2 - 2 * q.k * q.ms * q.mn / M + q.p * q.mn * q.ms * q.ms / (M * M)) };
+  },
+  // ... e sulla banda vera (sezione aurea su log c, a partire dalla forma chiusa)
+  cMinimi(q, banda = BANDA, n = 1201) {
+    const g = 0.6180339887498949, ch = this.cMinChiusi(q);
+    const cerca = (quale, c0) => {
+      let lo = Math.log(c0 / 3), hi = Math.log(c0 * 3);
+      const fun = lc => this.efficaci(Math.exp(lc), q, banda, n)[quale];
+      for (let i = 0; i < 44; i++) { const u = hi - g * (hi - lo), v = lo + g * (hi - lo); if (fun(u) < fun(v)) hi = v; else lo = u; }
+      return Math.exp((lo + hi) / 2);
+    };
+    return { ca: cerca('a', ch.ca), cn: cerca('n', ch.cn) };
+  },
+};
+
+// -------------------------------------------------------------------
+//  Strada. Un'ondulazione di lunghezza d'onda la percorsa a velocita' u da' f = u/la.
+//  Strada di riferimento: spettro delle altezze S_g(s) = B / s^2 [m^3] in funzione della
+//  frequenza spaziale s [cicli/m]; a velocita' u diventa S_h(f) = B u / f^2 [m^2/Hz].
+// -------------------------------------------------------------------
+const Strada = {
+  // radice di  int amp(f)^2 / f^2 df  sulla banda (trapezi su griglia logaritmica): il valore efficace
+  // di un'uscita di ampiezza amp(f) per unita' di ampiezza della strada, a meno del livello
+  efficace(amp, banda = BANDA, n = 1201) {
+    const r = Math.log(banda[1] / banda[0]);
+    let s = 0, f0 = banda[0], g0 = amp(f0) ** 2 / (f0 * f0);
+    for (let i = 1; i < n; i++) {
+      const f1 = banda[0] * Math.exp(r * i / (n - 1)), g1 = amp(f1) ** 2 / (f1 * f1);
+      s += 0.5 * (g0 + g1) * (f1 - f0); f0 = f1; g0 = g1;
+    }
+    return Math.sqrt(s);
+  },
+  // il livello che moltiplica efficace(): radice di B u, con u in m/s. Il prodotto ha le unita' vere
+  // dell'uscita (m/s^2 per l'accelerazione, N per il carico)
+  livello(u, B = STRADA_B) { return Math.sqrt(B * u); },
+  // generatore di numeri pseudo-casuali ripetibile (mulberry32): stessa strada a ogni apertura della pagina
+  casuale(seme) {
+    let a = seme >>> 0;
+    return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  },
+  // n armoniche di una strada di riferimento percorsa a velocita' u [m/s], nella banda:
+  // { Om [rad/s], amp [m], fasi [rad], la [m] }.  h(t) = somma amp cos(Om t + fase)
+  armoniche(u, n = 120, seme = 2026, B = STRADA_B, banda = BANDA) {
+    const rnd = this.casuale(seme), r = Math.log(banda[1] / banda[0]), out = { Om: [], amp: [], fasi: [], la: [] };
+    for (let i = 0; i < n; i++) {
+      const sa = banda[0] / u * Math.exp(r * i / n), sb = banda[0] / u * Math.exp(r * (i + 1) / n), sc = Math.sqrt(sa * sb);
+      out.Om.push(DUEPI * u * sc); out.amp.push(Math.sqrt(2 * B / (sc * sc) * (sb - sa))); out.fasi.push(DUEPI * rnd()); out.la.push(1 / sc);
+    }
+    return out;
+  },
+};
+
+// -------------------------------------------------------------------
+//  Sistemi lineari  M w'' + C w' + K w = P h(t)  con M diagonale.
+//  sis = { n, m: [masse], C: [[..]], K: [[..]], P: [[..]] (n x 2) oppure null }
+// -------------------------------------------------------------------
+const Lin = {
+  // A x = b complesso: eliminazione di Gauss con pivot parziale. A e b non vengono toccati.
+  // Un pivot nullo e' sostituito da uno minuscolo: cosi' la stessa funzione da' il vettore del nucleo
+  risolvi(A, b) {
+    const n = b.length, a = A.map(r => r.map(z => [z[0], z[1]])), x = b.map(z => [z[0], z[1]]);
+    let norma = 0; for (const r of a) for (const z of r) norma = Math.max(norma, Cx.mod(z));
+    const minimo = 1e-15 * (norma || 1);
+    for (let i = 0; i < n; i++) {
+      let pv = i, mx = Cx.mod(a[i][i]);
+      for (let r = i + 1; r < n; r++) { const m = Cx.mod(a[r][i]); if (m > mx) { mx = m; pv = r; } }
+      if (pv !== i) { [a[i], a[pv]] = [a[pv], a[i]]; [x[i], x[pv]] = [x[pv], x[i]]; }
+      if (mx < minimo) a[i][i] = [minimo, 0];
+      for (let r = i + 1; r < n; r++) {
+        const f = Cx.div(a[r][i], a[i][i]);
+        if (f[0] === 0 && f[1] === 0) continue;
+        for (let c = i; c < n; c++) a[r][c] = Cx.dif(a[r][c], Cx.per(f, a[i][c]));
+        x[r] = Cx.dif(x[r], Cx.per(f, x[i]));
+      }
+    }
+    for (let i = n - 1; i >= 0; i--) {
+      let s = x[i];
+      for (let c = i + 1; c < n; c++) s = Cx.dif(s, Cx.per(a[i][c], x[c]));
+      x[i] = Cx.div(s, a[i][i]);
+    }
+    return x;
+  },
+  det(A) {
+    const n = A.length, a = A.map(r => r.map(z => [z[0], z[1]]));
+    let d = [1, 0];
+    for (let i = 0; i < n; i++) {
+      let pv = i, mx = Cx.mod(a[i][i]);
+      for (let r = i + 1; r < n; r++) { const m = Cx.mod(a[r][i]); if (m > mx) { mx = m; pv = r; } }
+      if (mx === 0) return [0, 0];
+      if (pv !== i) { [a[i], a[pv]] = [a[pv], a[i]]; d = [-d[0], -d[1]]; }
+      d = Cx.per(d, a[i][i]);
+      for (let r = i + 1; r < n; r++) {
+        const f = Cx.div(a[r][i], a[i][i]);
+        for (let c = i + 1; c < n; c++) a[r][c] = Cx.dif(a[r][c], Cx.per(f, a[i][c]));
+      }
+    }
+    return d;
+  },
+  // matrice dinamica  M s^2 + C s + K  per s complesso
+  dinamica(sis, s) {
+    const s2 = Cx.per(s, s), A = [];
+    for (let i = 0; i < sis.n; i++) {
+      const r = [];
+      for (let j = 0; j < sis.n; j++) {
+        const z = [sis.C[i][j] * s[0] + sis.K[i][j], sis.C[i][j] * s[1]];
+        if (i === j) { z[0] += sis.m[i] * s2[0]; z[1] += sis.m[i] * s2[1]; }
+        r.push(z);
+      }
+      A.push(r);
+    }
+    return A;
+  },
+  // le 2n radici di det(M s^2 + C s + K) = 0. I coefficienti del polinomio si ricavano
+  // interpolando il determinante su un cerchio di raggio R (media geometrica dei moduli
+  // delle radici); le radici con Durand-Kerner nella variabile z = s/R
+  radici(sis) {
+    const N = 2 * sis.n, Np = N + 1;
+    const dK = this.det(sis.K.map(r => r.map(v => [v, 0])))[0], dM = sis.m.reduce((a, b) => a * b, 1);
+    const R = Math.pow(Math.abs(dK / dM), 1 / N), val = [], b = [];
+    for (let j = 0; j < Np; j++) { const z = Cx.esp(DUEPI * j / Np); val.push(this.det(this.dinamica(sis, [R * z[0], R * z[1]]))); }
+    for (let k = 0; k <= N; k++) {
+      let s = [0, 0];
+      for (let j = 0; j < Np; j++) s = Cx.som(s, Cx.per(val[j], Cx.esp(-DUEPI * j * k / Np)));
+      b.push(s[0] / Np);                                         // b[k] = a_k R^k
+    }
+    for (let k = 0; k <= N; k++) b[k] /= b[N];
+    const pol = z => { let v = [1, 0]; for (let k = N - 1; k >= 0; k--) { v = Cx.per(v, z); v[0] += b[k]; } return v; };
+    let r = []; for (let j = 0; j < N; j++) r.push(Cx.scala(Cx.esp(DUEPI * j / N + 0.4), 0.6 + 0.9 * j / N));
+    for (let it = 0; it < 3000; it++) {
+      let passo = 0;
+      r = r.map((zi, i) => {
+        let den = [1, 0];
+        r.forEach((zj, j) => { if (j !== i) den = Cx.per(den, Cx.dif(zi, zj)); });
+        const co = Cx.mod(den) > 0 ? Cx.div(pol(zi), den) : [0, 0];
+        passo = Math.max(passo, Cx.mod(co));
+        return Cx.dif(zi, co);
+      });
+      if (passo < 1e-15) break;
+    }
+    return r.map(z => [R * z[0], R * z[1]]);
+  },
+  // forma del modo di autovalore s: vettore del nucleo della matrice dinamica (iterazione inversa),
+  // normalizzato perche' la componente di modulo massimo valga 1
+  forma(sis, s) {
+    const A = this.dinamica(sis, s);
+    let x = new Array(sis.n).fill(0).map((_, i) => [1, 0.3 * i]);
+    for (let it = 0; it < 3; it++) {
+      x = this.risolvi(A, x);
+      let im = 0; for (let i = 1; i < sis.n; i++) if (Cx.mod(x[i]) > Cx.mod(x[im])) im = i;
+      const piv = x[im]; x = x.map(z => Cx.div(z, piv));
+    }
+    return x;
+  },
+  // modi di M w'' + C w' + K w = 0, per pulsazione naturale crescente. Modo oscillante:
+  // { s, w = |s|, zeta, wd, oscilla: true, x }; due radici reali fanno un modo che non oscilla
+  // (zeta >= 1; s e x sono quelli della radice piu' lenta)
+  modi(sis) {
+    const modi = [], reali = [];
+    for (const s of this.radici(sis)) {
+      const w = Cx.mod(s);
+      if (s[1] > 1e-7 * w) modi.push({ s, w, zeta: -s[0] / w, wd: s[1], oscilla: true, x: this.forma(sis, s) });
+      else if (Math.abs(s[1]) <= 1e-7 * w) reali.push(-s[0]);
+    }
+    reali.sort((a, b) => a - b);
+    for (let i = 0; i + 1 < reali.length; i += 2) {
+      const w = Math.sqrt(reali[i] * reali[i + 1]), s = [-reali[i], 0];
+      modi.push({ s, w, zeta: (reali[i] + reali[i + 1]) / (2 * w), wd: 0, oscilla: false, x: this.forma(sis, s) });
+    }
+    return modi.sort((a, b) => a.w - b.w);
+  },
+  // ampiezze complesse a regime per h(t) = h e^{i Om t};  h = [[re, im], [re, im]] sotto i due assali
+  frf(sis, Om, h) {
+    const b = sis.P.map(r => r.reduce((s, pij, j) => Cx.som(s, Cx.scala(h[j], pij)), [0, 0]));
+    return this.risolvi(this.dinamica(sis, [0, Om]), b);
+  },
+  // accelerazioni w'' dati w, v e (se c'e') la strada hh = [h1, h2]
+  accelerazioni(sis, w, v, hh) {
+    const a = new Array(sis.n);
+    for (let i = 0; i < sis.n; i++) {
+      let f = 0;
+      for (let j = 0; j < sis.n; j++) f -= sis.K[i][j] * w[j] + sis.C[i][j] * v[j];
+      if (hh && sis.P) for (let j = 0; j < hh.length; j++) f += sis.P[i][j] * hh[j];
+      a[i] = f / sis.m[i];
+    }
+    return a;
+  },
+  // un passo di Runge-Kutta del quarto ordine. st = { w: [...], v: [...] } viene aggiornato;
+  // h: funzione t -> [h1, h2] (oppure null: moto libero). Usare dt <= 2 ms con il modello a 4 gdl
+  passo(sis, st, t, dt, h) {
+    const n = sis.n, comb = (a, b, k) => a.map((x, i) => x + k * b[i]), hh = tt => (h ? h(tt) : null);
+    const a1 = this.accelerazioni(sis, st.w, st.v, hh(t));
+    const w2 = comb(st.w, st.v, dt / 2), v2 = comb(st.v, a1, dt / 2), a2 = this.accelerazioni(sis, w2, v2, hh(t + dt / 2));
+    const w3 = comb(st.w, v2, dt / 2), v3 = comb(st.v, a2, dt / 2), a3 = this.accelerazioni(sis, w3, v3, hh(t + dt / 2));
+    const w4 = comb(st.w, v3, dt), v4 = comb(st.v, a3, dt), a4 = this.accelerazioni(sis, w4, v4, hh(t + dt));
+    for (let i = 0; i < n; i++) {
+      st.w[i] += dt / 6 * (st.v[i] + 2 * v2[i] + 2 * v3[i] + v4[i]);
+      st.v[i] += dt / 6 * (a1[i] + 2 * a2[i] + 2 * a3[i] + a4[i]);
+    }
+    return st;
+  },
+  // storia temporale da w0, v0 per una durata T: { t: [...], w: [[...], ...] } campionata ogni 'ogni' passi
+  simula(sis, w0, v0, T, dt = 0.001, h = null, ogni = 5) {
+    const st = { w: [...w0], v: [...v0] }, out = { t: [0], w: [[...w0]] }, N = Math.round(T / dt);
+    for (let i = 1; i <= N; i++) {
+      this.passo(sis, st, (i - 1) * dt, dt, h);
+      if (i % ogni === 0) { out.t.push(i * dt); out.w.push([...st.w]); }
+    }
+    return out;
+  },
+};
+
+// -------------------------------------------------------------------
+//  Modello a 2 gdl (pneumatici rigidi): w = (z_s, theta). Nodi e progetto.
+// -------------------------------------------------------------------
+const V2 = {
+  // K_zz, K_ztheta, K_thetatheta (con c al posto di k valgono anche per lo smorzamento)
+  rigidezze(k1, k2, a1, a2) { return { zz: k1 + k2, zt: k1 * a1 - k2 * a2, tt: k1 * a1 * a1 + k2 * a2 * a2 }; },
+  sistema(v, c1, c2) {
+    const D = derivati(v), K = this.rigidezze(v.k1, v.k2, v.a1, v.a2);
+    const C = this.rigidezze(c1 === undefined ? D.c1 : c1, c2 === undefined ? D.c2 : c2, v.a1, v.a2);
+    return { n: 2, m: [v.ms, v.Jy], C: [[C.zz, C.zt], [C.zt, C.tt]], K: [[K.zz, K.zt], [K.zt, K.tt]], P: null };
+  },
+  // i due nodi, radici dell'equazione (N):  ms Kzt d^2 + (Jy Kzz - ms Ktt) d - Jy Kzt = 0,
+  // con le pulsazioni  om^2 = (Ktt - Kzt d)/Jy.  Uscita [{ d, om }, { d, om }] per pulsazione crescente.
+  // Per Kzt = 0 (eta = 1): un nodo all'infinito (traslazione) e uno in G_s
+  nodi(ms, Jy, K) {
+    let coppie;
+    if (Math.abs(K.zt) < 1e-12 * K.zz) {
+      coppie = [{ d: K.zz / ms <= K.tt / Jy ? -Infinity : Infinity, om: Math.sqrt(K.zz / ms) }, { d: 0, om: Math.sqrt(K.tt / Jy) }];
+    } else {
+      const a = ms * K.zt, b = Jy * K.zz - ms * K.tt, c = -Jy * K.zt, disc = Math.sqrt(b * b - 4 * a * c);
+      coppie = [(-b - disc) / (2 * a), (-b + disc) / (2 * a)].map(d => ({ d, om: Math.sqrt((K.tt - K.zt * d) / Jy) }));
+    }
+    return coppie.sort((p, q) => p.om - q.om);
+  },
+  nodiVeicolo(v) { return this.nodi(v.ms, v.Jy, this.rigidezze(v.k1, v.k2, v.a1, v.a2)); },
+  // somma e prodotto dei nodi in funzione di rho ed eta (eta diverso da 1):
+  //   d1 + d2 = [(a2 + eta a1) - rho (a1 + eta a2)] / (eta - 1),   d1 d2 = -rho a1 a2
+  // dm: radice negativa (dietro G_s), dp: radice positiva (davanti)
+  nodiRhoEta(rho, eta, a1, a2) {
+    const S = ((a2 + eta * a1) - rho * (a1 + eta * a2)) / (eta - 1), P = -rho * a1 * a2, r = Math.sqrt(S * S - 4 * P);
+    return { S, P, dm: (S - r) / 2, dp: (S + r) / 2 };
+  },
+  // inversione (R): nodo di beccheggio a distanza s DAVANTI a G_s -> Sigma (somma dei nodi) ed eta
+  etaDaNodo(rho, a1, a2, s) {
+    const Sigma = s - rho * a1 * a2 / s;
+    return { Sigma, eta: (rho * a1 - a2 - Sigma) / (a1 - rho * a2 - Sigma) };
+  },
+  // passo 2: rapporto r = k1/k2 da eta, somma delle rigidezze da f1 (cassa sulle molle, sqrt(k/ms))
+  molle(ms, a1, a2, eta, f1) {
+    const r = eta * a2 / a1, kpar = ms * (DUEPI * f1) ** 2, k2 = kpar / (1 + r);
+    return { r, kpar, k1: kpar - k2, k2 };
+  },
+  // i passi 1-3 in fila: dai dati (ms, Jy, a1, a2) e dalle scelte (s, f1, zeta) a molle e ammortizzatori
+  progetto(ms, Jy, a1, a2, s, f1, zeta) {
+    const rho = Jy / (ms * a1 * a2), R = this.etaDaNodo(rho, a1, a2, s), m = this.molle(ms, a1, a2, R.eta, f1);
+    const nd = this.nodi(ms, Jy, this.rigidezze(m.k1, m.k2, a1, a2)), beta = 2 * zeta / nd[0].om;
+    return { rho, Sigma: R.Sigma, eta: R.eta, r: m.r, kpar: m.kpar, k1: m.k1, k2: m.k2, d1: nd[0].d, d2: nd[1].d,
+      om1: nd[0].om, om2: nd[1].om, beta, c1: beta * m.k1, c2: beta * m.k2, z1: zeta, z2: beta * nd[1].om / 2 };
+  },
+  // coordinate principali = spostamenti dei due nodi. Il modo i e' una rotazione attorno al suo nodo
+  // P_i: visto dall'altro nodo e' un oscillatore di massa J_Pi/(d2 - d1)^2 (J_Pi: momento d'inerzia
+  // rispetto a P_i). Le due masse sommate danno ms
+  principali(v) {
+    const nd = this.nodiVeicolo(v), dist = nd[1].d - nd[0].d;
+    return nd.map(n => { const J = v.Jy + v.ms * n.d * n.d, m = J / (dist * dist); return { d: n.d, om: n.om, J, m, k: m * n.om * n.om }; });
+  },
+};
+
+// -------------------------------------------------------------------
+//  Modello completo a 4 gdl: w = (z_s, theta, y_1, y_2), strada h = (h_1, h_2)
+// -------------------------------------------------------------------
+const V4 = {
+  sistema(v, c1, c2) {
+    const D = derivati(v), a1 = v.a1, a2 = v.a2;
+    const sosp = (q1, q2) => [                       // stessa struttura per molle (k) e ammortizzatori (c)
+      [q1 + q2, q1 * a1 - q2 * a2, -q1, -q2],
+      [q1 * a1 - q2 * a2, q1 * a1 * a1 + q2 * a2 * a2, -q1 * a1, q2 * a2],
+      [-q1, -q1 * a1, q1, 0],
+      [-q2, q2 * a2, 0, q2]];
+    const K = sosp(v.k1, v.k2); K[2][2] += v.p1; K[3][3] += v.p2;
+    return { n: 4, m: [v.ms, v.Jy, v.mn1, v.mn2], C: sosp(c1 === undefined ? D.c1 : c1, c2 === undefined ? D.c2 : c2), K,
+      P: [[0, 0], [0, 0], [v.p1, 0], [0, v.p2]] };
+  },
+  // uscite a regime alla pulsazione Om per la strada h = [H1, H2] (complessi), per unita' di ampiezza:
+  //   aG: accelerazione di G_s; a1, a2: accelerazioni della cassa sopra gli assali [1/s^2];
+  //   n1, n2: variazione del carico per assale per unita' di p_i; n: totale per unita' di (p1 + p2);
+  //   bec: beccheggio per unita' di ampiezza [rad/m];  w: le quattro ampiezze complesse
+  uscite(v, sis, Om, h) {
+    const w = Lin.frf(sis, Om, h), x = Om * Om;
+    const z1 = Cx.som(w[0], Cx.scala(w[1], v.a1)), z2 = Cx.dif(w[0], Cx.scala(w[1], v.a2));
+    const N1 = Cx.scala(Cx.dif(w[2], h[0]), v.p1), N2 = Cx.scala(Cx.dif(w[3], h[1]), v.p2);
+    return { w, aG: x * Cx.mod(w[0]), a1: x * Cx.mod(z1), a2: x * Cx.mod(z2), bec: Cx.mod(w[1]),
+      n1: Cx.mod(N1) / v.p1, n2: Cx.mod(N2) / v.p2, n: Cx.mod(Cx.som(N1, N2)) / (v.p1 + v.p2) };
+  },
+};
+
+// nodo d = -z_s/theta di una forma (z_s, theta, ...): complesso [re, im] se il modo non e' sincrono
+// (la parte immaginaria dice quanto il nodo si muove)
+function nodoDiUnModo(x) { const d = Cx.div(x[0], x[1]); return [-d[0], -d[1]]; }
+
+// -------------------------------------------------------------------
+//  Autoverifica. Ogni pagina chiama verificaNocciolo() e poi aggiunge i suoi controlli con
+//  Verifica.prova(nome, valore, riferimento, tolleranza); Verifica.chiudi('pagina') scrive in
+//  console "autoverifica superata (N controlli)". I riferimenti sono i numeri degli script Python.
+// -------------------------------------------------------------------
+const Verifica = {
+  esiti: [],
+  prova(nome, v, rif, tol) {
+    const ok = Math.abs(v - rif) <= tol;
+    console.assert(ok, `autoverifica: ${nome} = ${v}, atteso ${rif} ± ${tol}`);
+    this.esiti.push({ nome, v, rif, ok });
+    return ok;
+  },
+  chiudi(pagina) {
+    const falliti = this.esiti.filter(e => !e.ok);
+    this.controlli = this.esiti.length; this.falliti = falliti.map(e => e.nome);
+    console.info(`${pagina}: autoverifica ${falliti.length ? 'FALLITA (' + falliti.length + ' su ' + this.esiti.length + '): ' + this.falliti.join('; ') : 'superata (' + this.esiti.length + ' controlli)'}`);
+    return falliti.length === 0;
+  },
+};
+function verificaNocciolo() {
+  const P = (n, v, r, t) => Verifica.prova(n, v, r, t), v = VEICOLO, q = QC0, D = derivati(v);
+  // --- quarter car (graph/quarter_car.py) ---
+  const co = QC.cOpt(q), I = QC.invarianti(q), R = QC.risonanze(q), M = QC.modi(co, q);
+  P('rho', D.rho, 0.9, 1e-12); P('eta', D.eta, 0.9, 1e-12);
+  P('c_opt [N s/m]', co, 6006.0, 0.05);
+  P('f_A [Hz]', I.A.f, 1.574, 0.0005); P('livello in A [1/s^2]', I.A.a, 121.1, 0.05);
+  P('f_B [Hz]', I.B.f, 11.910, 0.0005); P('livello in B [1/s^2]', I.B.a, 560.0, 1e-6);
+  P('f_C [Hz]', I.C.f, 13.135, 0.0005);
+  P('risonanza di cassa a c = 0 [Hz]', R.w1 / DUEPI, 1.167, 0.0005); P('risonanza a c = infinito [Hz]', R.winf / DUEPI, 3.591, 0.0005);
+  P('modo di cassa a c_opt: zeta', M[0].zeta, 0.341, 0.0005); P('modo di ruota a c_opt: zeta', M[1].zeta, 0.397, 0.0005);
+  P('c con tangente orizzontale in A [N s/m]', QC.cTangente(q), 5928.3, 0.05);
+  // --- carico a terra e valori efficaci (graph/tenuta.py) ---
+  const J = QC.invariantiCarico(q), E = c => QC.efficaci(c, q), e1 = E(co), cm = QC.cMinimi(q), ch = QC.cMinChiusi(q);
+  P('carico: f di A^ [Hz]', J.A.f, 1.53, 0.005); P('carico: livello di A^', J.A.n, 0.22, 0.005);
+  P('carico: f di B^ [Hz]', J.B.f, 9.6, 0.05); P('carico: livello di B^', J.B.n, 1.16, 0.005);
+  for (const c of [0, co / 2, co, 2 * co, Infinity]) { P(`carico invariante in A^ con c = ${c}`, QC.carico(J.A.Om, c, q) / J.A.n, 1, 1e-9); P(`carico invariante in B^ con c = ${c}`, QC.carico(J.B.Om, c, q) / J.B.n, 1, 1e-9); }
+  P('carico: modulo complesso contro forma chiusa', Cx.mod(QC.frfC(31, co, q).N), QC.carico(31, co, q), 1e-12);
+  const pk = QC.massimi(f => QC.carico(DUEPI * f, co, q)).reduce((a, m) => (m.v > a.v ? m : a));
+  P('gobba di ruota del carico a c_opt', pk.v, 1.63, 0.005); P('sua frequenza [Hz]', pk.f, 13.7, 0.05);
+  P('accelerazione efficace minima a c/c_opt', cm.ca / co, 0.44, 0.005); P('carico efficace minimo a c/c_opt', cm.cn / co, 1.08, 0.005);
+  P('forma chiusa: c_a [N s/m]', ch.ca, 2637, 0.5); P('forma chiusa: c_N [N s/m]', ch.cn, 6513, 0.5);
+  { const e2 = E(2 * co), ea = E(cm.ca);
+    P('2 c_opt: accelerazione efficace [%]', 100 * (e2.a / e1.a - 1), 32, 0.5); P('2 c_opt: carico efficace [%]', 100 * (e2.n / e1.n - 1), 11, 0.5);
+    P('al minimo dell’accelerazione: accelerazione [%]', 100 * (ea.a / e1.a - 1), -14, 0.5); P('al minimo dell’accelerazione: carico [%]', 100 * (ea.n / e1.n - 1), 23, 0.5); }
+  P('accelerazione efficace a 100 km/h, c_opt, strada di riferimento [m/s^2]', e1.a * Strada.livello(100 / 3.6), 0.83, 0.005);
+  // --- 2 gdl: nodi, frequenze, progetto (graph/modelli.py, libere.py, progetto.py) ---
+  const nd = V2.nodiVeicolo(v), s2 = V2.sistema(v), m2 = Lin.modi(s2);
+  P('nodo d1 [m]', nd[0].d, -3.336, 0.0005); P('nodo d2 [m]', nd[1].d, 0.4857, 0.00005);
+  P('d1 d2 + rho a1 a2', nd[0].d * nd[1].d + D.rho * v.a1 * v.a2, 0, 1e-9);
+  P('f1 [Hz]', nd[0].om / DUEPI, 1.215, 0.0005); P('f2 [Hz]', nd[1].om / DUEPI, 1.314, 0.0005);
+  m2.forEach((m, i) => {
+    P(`2 gdl, modo ${i + 1}: pulsazione dagli autovalori`, m.w / nd[i].om, 1, 1e-9);
+    P(`2 gdl, modo ${i + 1}: zeta = beta om / 2`, m.zeta, v.beta * nd[i].om / 2, 1e-9);
+    const d = nodoDiUnModo(m.x); P(`2 gdl, modo ${i + 1}: nodo reale`, d[1], 0, 1e-8); P(`2 gdl, modo ${i + 1}: nodo`, d[0], nd[i].d, 1e-7);
+  });
+  P('zeta_1', m2[0].zeta, 0.357, 0.0005); P('zeta_2', m2[1].zeta, 0.386, 0.0005);
+  { const re = V2.nodiRhoEta(D.rho, D.eta, v.a1, v.a2); P('nodi da rho, eta: dietro', re.dm, nd[0].d, 1e-9); P('nodi da rho, eta: davanti', re.dp, nd[1].d, 1e-9); }
+  { const pr = V2.progetto(v.ms, v.Jy, v.a1, v.a2, nd[1].d, Math.sqrt(D.k / v.ms) / DUEPI, v.beta * nd[0].om / 2);
+    P('progetto: eta', pr.eta, 0.9, 1e-9); P('progetto: Sigma [m]', pr.Sigma, -2.850, 0.0005);
+    P('progetto: k1 [N/m]', pr.k1, v.k1, 1e-6); P('progetto: k2 [N/m]', pr.k2, v.k2, 1e-6); P('progetto: beta [s]', pr.beta, v.beta, 1e-12);
+    P('progetto: c1 [N s/m]', pr.c1, 2948, 0.5); P('progetto: c2 [N s/m]', pr.c2, 2621, 0.5); }
+  { const pp = V2.principali(v); P('massa dello scuotimento vista in P2 [kg]', pp[0].m, 873, 0.5); P('massa del beccheggio vista in P1 [kg]', pp[1].m, 127, 0.5); P('somma delle due masse [kg]', pp[0].m + pp[1].m, v.ms, 1e-9); }
+  { const np = Lin.modi(V2.sistema(v, 0.9 * D.c1, 1.1 * D.c2));       // senza proporzionalita': c1 -10%, c2 +10%
+    P('non proporzionale: zeta_1', np[0].zeta, 0.33, 0.005); P('non proporzionale: zeta_2', np[1].zeta, 0.42, 0.005);
+    const d = nodoDiUnModo(np[0].x); P('non proporzionale: Re del nodo 1 [m]', d[0], -2.04, 0.005); P('non proporzionale: |Im| del nodo 1 [m]', Math.abs(d[1]), 0.61, 0.005); }
+  // --- 4 gdl (graph/completo.py, progetto.py) ---
+  const s4 = V4.sistema(v), m4 = Lin.modi(s4), m40 = Lin.modi(V4.sistema(v, 0, 0));
+  P('4 gdl: numero di modi oscillanti', m4.filter(m => m.oscilla).length, 4, 0);
+  [[1.178, 0.310], [1.283, 0.340], [12.2, 0.35], [12.3, 0.39]].forEach(([f, z], i) => { P(`4 gdl, modo ${i + 1}: f [Hz]`, m4[i].w / DUEPI, f, i < 2 ? 0.0005 : 0.05); P(`4 gdl, modo ${i + 1}: zeta`, m4[i].zeta, z, i < 2 ? 0.0005 : 0.005); });
+  [1.152, 1.251, 12.5, 12.6].forEach((f, i) => P(`4 gdl senza ammortizzatori, modo ${i + 1}: f [Hz]`, m40[i].w / DUEPI, f, i < 2 ? 0.0005 : 0.05));
+  { const d1 = nodoDiUnModo(m4[0].x), d2 = nodoDiUnModo(m4[1].x); P('4 gdl: nodo dello scuotimento [m]', d1[0], -3.14, 0.005); P('4 gdl: nodo del beccheggio [m]', d2[0], 0.51, 0.005); }
+  { const u = V4.uscite(v, s4, DUEPI * 0.01, [[1, 0], [1, 0]]);        // ruote in fase, strada lentissima: tutto segue
+    P('4 gdl a 0.01 Hz: z_s/H', Cx.mod(u.w[0]), 1, 1e-3); P('4 gdl a 0.01 Hz: theta', Cx.mod(u.w[1]), 0, 1e-3); }
+  { let eMax = 0, cMax = 0;                                           // ruote in fase contro quarter car a veicolo intero
+    for (let i = 0; i <= 400; i++) { const f = 0.25 * Math.pow(100, i / 400), Om = DUEPI * f, u = V4.uscite(v, s4, Om, [[1, 0], [1, 0]]);
+      eMax = Math.max(eMax, Math.abs(QC.accel(Om, D.c1 + D.c2, q) / u.aG - 1)); cMax = Math.max(cMax, Math.abs(QC.carico(Om, D.c1 + D.c2, q) / u.n - 1)); }
+    P('ruote in fase: scarto massimo dell’accelerazione [%]', 100 * eMax, 1.0, 0.06); P('ruote in fase: scarto massimo del carico [%]', 100 * cMax, 1.0, 0.06); }
+  [[1, D.c1, -6], [2, D.c2, -7]].forEach(([i, ci, rif]) => {         // un assale alla volta contro il quarter car di quell'assale
+    let e = 0; const qa = qcAssale(v, i), h = i === 1 ? [[1, 0], [0, 0]] : [[0, 0], [1, 0]];
+    for (let j = 0; j <= 400; j++) { const Om = DUEPI * 0.25 * Math.pow(100, j / 400), u = V4.uscite(v, s4, Om, h), s = QC.accel(Om, ci, qa) / (i === 1 ? u.a1 : u.a2) - 1; if (Math.abs(s) > Math.abs(e)) e = s; }
+    P(`assale ${i} da solo: scarto massimo dell’accelerazione [%]`, 100 * e, rif, 0.5); });
+  { const st = { w: [0.01, 0, 0, 0], v: [0, 0, 0, 0] }; let t = 0;      // Runge-Kutta contro la soluzione modale (2 gdl, un modo solo)
+    const sA = { w: [nd[0].d * -1 * 0.01, 0.01], v: [0, 0] }, m = m2[0]; for (let i = 0; i < 1000; i++) { Lin.passo(s2, sA, t, 0.001, null); t += 0.001; }
+    const fi = Math.atan2(m.zeta, Math.sqrt(1 - m.zeta * m.zeta)), th = 0.01 * Math.exp(-m.zeta * m.w * 1) * Math.cos(m.wd * 1 - fi) / Math.cos(fi);
+    P('moto libero nel modo 1 dopo 1 s: theta', sA.w[1], th, 1e-9); P('moto libero nel modo 1 dopo 1 s: z_s/theta', sA.w[0] / sA.w[1], -nd[0].d, 1e-6); }
+}
+// </comune:nocciolo>
+
+// ===================================================================
+//  PAGINA: i tre modelli e i loro modi (solo numeri, niente DOM), poi
+//  l'autoverifica. Veicolo completo a 4 gdl, 2 gdl di cassa (pneumatici
+//  rigidi), quarter car a veicolo intero: tutti con gli ammortizzatori
+//  c_i = beta k_i. Riferimenti: graph/completo.py, graph/libere.py e, per i
+//  modelli ridotti con gli ammortizzatori, lo stesso conto rifatto con
+//  numpy/scipy (radici di det(M s^2 + C s + K) = 0).
+// ===================================================================
+const NOMI = { scuot: 'scuotimento', becc: 'beccheggio', post: 'ruote posteriori', ant: 'ruote anteriori' };
+const CORTI = { scuot: 'scuotimento', becc: 'beccheggio', post: 'ruote post.', ant: 'ruote ant.' };
+const ORDINE = ['scuot', 'becc', 'post', 'ant'];
+const P_SU_K_CORSO = (VEICOLO.p1 + VEICOLO.p2) / (VEICOLO.k1 + VEICOLO.k2);          // 9.41
+const ZETA_CHIESTO = VEICOLO.beta * V2.nodiVeicolo(VEICOLO)[0].om / 2;                // 0.357: lo zeta del passo 3 del progetto
+// molle piu' rigide o piu' cedevoli a parita' di pneumatici, di masse e di zeta chiesto (beta = 2 zeta/om_1):
+// k_1 e k_2 cambiano nella stessa proporzione, quindi eta resta quello del corso
+function veicoloDa(pk) {
+  if (Math.abs(pk - P_SU_K_CORSO) < 1e-9) return VEICOLO;
+  const V = VEICOLO, r = (V.p1 + V.p2) / (pk * (V.k1 + V.k2)), v = { ...V, k1: V.k1 * r, k2: V.k2 * r };
+  v.beta = 2 * ZETA_CHIESTO / V2.nodiVeicolo(v)[0].om;
+  return v;
+}
+// spostamenti della cassa sopra i due assali per una forma (z_s, theta, ...)
+const agliAssali = (x, v) => ({ z1: Cx.som(x[0], Cx.scala(x[1], v.a1)), z2: Cx.dif(x[0], Cx.scala(x[1], v.a2)) });
+// che modo e': di cassa se la cassa si muove piu' delle ruote (scuotimento: assali in fase; beccheggio:
+// in opposizione); altrimenti di ruota, dell'assale che si muove di piu'
+function classifica(x, v) {
+  const { z1, z2 } = agliAssali(x, v);
+  if (x.length === 2 || Math.max(Cx.mod(z1), Cx.mod(z2)) >= Math.max(Cx.mod(x[2]), Cx.mod(x[3]))) return Cx.per(z1, Cx.con(z2))[0] > 0 ? 'scuot' : 'becc';
+  return Cx.mod(x[2]) > Cx.mod(x[3]) ? 'ant' : 'post';
+}
+// I tre modelli di un veicolo v.
+//   veri[modo]   i quattro modi del 4 gdl: f = |s|/2pi [Hz], fd (smorzata), zeta, x = (z_s, theta, y_1, y_2)
+//                complessi, scalati perche' il piu' grande fra z_1, z_2, y_1, y_2 valga 1
+//   due[modo]    scuotimento e beccheggio del 2 gdl di cassa: f, zeta, x = (z_s, theta) con la scala e la fase
+//                del modo vero, sc = scarto percentuale sulla frequenza
+//   qc.basso, qc.alto   i due modi del quarter car a veicolo intero: f, zeta, x = (z, y); il basso con la scala
+//                dello scuotimento vero in G_s (sc: scarto sullo scuotimento), l'alto con la ruota che vale 1
+//                (scPost, scAnt: scarti sui due modi di ruota; entro: il piu' grande dei due in valore assoluto)
+//   lenti        i campi [Hz] delle due lenti della mappa: stessa ampiezza relativa, ciascuna centrata sul suo gruppo
+//   rapporto     quante volte i modi di ruota stanno piu' in alto di quelli di cassa
+function modelli(v) {
+  const D = derivati(v), q = qcIntero(v), c = D.c1 + D.c2;
+  const sisQ = { n: 2, m: [q.ms, q.mn], C: [[c, -c], [-c, c]], K: [[q.k, -q.k], [-q.k, q.k + q.p]], P: null };
+  const m4 = Lin.modi(V4.sistema(v)), m2 = Lin.modi(V2.sistema(v)), mq = Lin.modi(sisQ);
+  let q4 = m4.map(m => classifica(m.x, v)), q2 = m2.map(m => classifica(m.x, v));
+  if (new Set(q4).size !== 4) q4 = [...ORDINE];                    // casi limite: vale l'ordine delle frequenze
+  if (new Set(q2).size !== 2) q2 = ['scuot', 'becc'];
+  const veri = {}, due = {};
+  m4.forEach((m, i) => {
+    const a = agliAssali(m.x, v), tutti = [a.z1, a.z2, m.x[2], m.x[3]];
+    const perno = tutti.reduce((p, z) => (Cx.mod(z) > Cx.mod(p) ? z : p));
+    const x = m.x.map(z => Cx.div(z, perno)), b = agliAssali(x, v), mod = [b.z1, b.z2, x[2], x[3]].map(z => Cx.mod(z));
+    veri[q4[i]] = { quale: q4[i], cassa: q4[i] === 'scuot' || q4[i] === 'becc', f: m.w / DUEPI, fd: m.wd / DUEPI, zeta: m.zeta, x, z1: b.z1, z2: b.z2,
+      ruotaSuCassa: (mod[2] + mod[3]) / (mod[0] + mod[1]), cassaSuRuota: Math.max(mod[0], mod[1]) / Math.max(mod[2], mod[3]) };
+  });
+  m2.forEach((m, i) => {
+    // stessa scala e stessa fase del modo vero: coincide lo spostamento della cassa sopra l'assale che si muove di piu'
+    const t = veri[q2[i]], a = agliAssali(m.x, v), ant = Cx.mod(t.z1) >= Cx.mod(t.z2), k = Cx.div(ant ? t.z1 : t.z2, ant ? a.z1 : a.z2);
+    due[q2[i]] = { f: m.w / DUEPI, zeta: m.zeta, x: m.x.map(z => Cx.per(z, k)), sc: 100 * (m.w / DUEPI / t.f - 1), scZ: 100 * (m.zeta / t.zeta - 1) };
+  });
+  const [bas, alt] = mq, fb = bas.w / DUEPI, fa = alt.w / DUEPI;
+  const kb = Cx.div(veri.scuot.x[0], bas.x[0]), ka = Cx.div([1, 0], alt.x[1]);
+  const scPost = 100 * (fa / veri.post.f - 1), scAnt = 100 * (fa / veri.ant.f - 1);
+  const qc = { c,
+    basso: { f: fb, zeta: bas.zeta, x: bas.x.map(z => Cx.per(z, kb)), sc: 100 * (fb / veri.scuot.f - 1), scZ: 100 * (bas.zeta / veri.scuot.zeta - 1), ruotaSuCassa: Cx.mod(bas.x[1]) / Cx.mod(bas.x[0]) },
+    alto: { f: fa, zeta: alt.zeta, x: alt.x.map(z => Cx.per(z, ka)), scPost, scAnt, entro: Math.max(Math.abs(scPost), Math.abs(scAnt)), cassaSuRuota: Cx.mod(alt.x[0]) / Cx.mod(alt.x[1]) } };
+  // le due lenti: larghe 3.2 volte (in scala logaritmica) il gruppo piu' sparpagliato, cosi' i pallini stanno nel terzo centrale
+  const gruppi = [[veri.scuot.f, veri.becc.f, due.scuot.f, due.becc.f, fb], [veri.post.f, veri.ant.f, fa]];
+  const R = Math.pow(Math.max(1.06, ...gruppi.map(g => Math.max(...g) / Math.min(...g))), 3.2);
+  const lenti = gruppi.map(g => { const centro = Math.sqrt(Math.max(...g) * Math.min(...g)); return [centro / Math.sqrt(R), centro * Math.sqrt(R)]; });
+  return { v, D, veri, due, qc, lenti, R, rapporto: (veri.post.f + veri.ant.f) / (veri.scuot.f + veri.becc.f), pk: D.p / D.k };
+}
+
+(function autoverifica() {
+  verificaNocciolo();
+  const P = (n, v, r, t) => Verifica.prova(n, v, r, t);
+  const M = modelli(VEICOLO), V = M.veri;
+  P('p/k del corso', P_SU_K_CORSO, 9.412, 0.001); P('zeta chiesto al passo 3', ZETA_CHIESTO, 0.3572, 1e-4);
+  P('alle molle del corso il veicolo e\' quello del corso', veicoloDa(P_SU_K_CORSO) === VEICOLO ? 1 : 0, 1, 0);
+  // --- veicolo completo, con i suoi ammortizzatori (graph/completo.py): i numeri della slide ---
+  [['scuot', 1.1779, 0.3097, 1.18, 0.31], ['becc', 1.2827, 0.3401, 1.28, 0.34], ['post', 12.2005, 0.3476, 12.2, 0.35], ['ant', 12.2798, 0.3879, 12.3, 0.39]].forEach(([q, f, z, fSlide, zSlide]) => {
+    P(`4 gdl, ${NOMI[q]}: frequenza [Hz]`, V[q].f, f, 1e-4); P(`4 gdl, ${NOMI[q]}: zeta`, V[q].zeta, z, 1e-4);
+    P(`4 gdl, ${NOMI[q]}: frequenza come sulla slide`, +V[q].f.toPrecision(3), fSlide, 1e-9); P(`4 gdl, ${NOMI[q]}: zeta come sulla slide`, +V[q].zeta.toFixed(2), zSlide, 1e-9);
+  });
+  P('i modi di ruota stanno 10 volte piu\' in alto', M.rapporto, 9.95, 0.01);
+  // forme dei modi: chi si muove e quanto (quello che dicono il filo e le schede)
+  P('scuotimento: ruote / cassa', V.scuot.ruotaSuCassa, 0.103, 0.002); P('beccheggio: ruote / cassa', V.becc.ruotaSuCassa, 0.099, 0.002);
+  P('ruote posteriori: cassa / ruota', V.post.cassaSuRuota, 0.081, 0.002); P('ruote anteriori: cassa / ruota', V.ant.cassaSuRuota, 0.071, 0.002);
+  P('scuotimento: assali in fase', Cx.per(V.scuot.z1, Cx.con(V.scuot.z2))[0] > 0 ? 1 : 0, 1, 0); P('beccheggio: assali in opposizione', Cx.per(V.becc.z1, Cx.con(V.becc.z2))[0] < 0 ? 1 : 0, 1, 0);
+  P('ruote posteriori: si muove y_2', Cx.mod(V.post.x[3]), 1, 1e-9); P('ruote anteriori: si muove y_1', Cx.mod(V.ant.x[2]), 1, 1e-9);
+  // --- 2 gdl di cassa, pneumatici rigidi (graph/libere.py: C = beta K) ---
+  P('2 gdl, scuotimento [Hz]', M.due.scuot.f, 1.2146, 1e-4); P('2 gdl, scuotimento: zeta', M.due.scuot.zeta, 0.3572, 1e-4);
+  P('2 gdl, beccheggio [Hz]', M.due.becc.f, 1.3139, 1e-4); P('2 gdl, beccheggio: zeta', M.due.becc.zeta, 0.3863, 1e-4);
+  P('2 gdl, scuotimento: zeta = beta om_1 / 2', M.due.scuot.zeta, VEICOLO.beta * DUEPI * M.due.scuot.f / 2, 1e-9);
+  P('2 gdl, scarto sullo scuotimento [%]', M.due.scuot.sc, 3.11, 0.01); P('2 gdl, scarto sul beccheggio [%]', M.due.becc.sc, 2.43, 0.01);
+  P('2 gdl, zeta dello scuotimento sovrastimato [%]', M.due.scuot.scZ, 15.3, 0.1);
+  // --- quarter car a veicolo intero, c = beta (k_1 + k_2) ---
+  P('quarter car: c [N s/m]', M.qc.c, 5569.2, 0.01);
+  P('quarter car, modo basso [Hz]', M.qc.basso.f, 1.1929, 1e-4); P('quarter car, modo basso: zeta', M.qc.basso.zeta, 0.3150, 1e-4);
+  P('quarter car, modo alto [Hz]', M.qc.alto.f, 12.2573, 1e-4); P('quarter car, modo alto: zeta', M.qc.alto.zeta, 0.3671, 1e-4);
+  P('quarter car, scarto sullo scuotimento [%]', M.qc.basso.sc, 1.27, 0.01);
+  P('quarter car, scarto sulle ruote posteriori [%]', M.qc.alto.scPost, 0.47, 0.01); P('quarter car, scarto sulle ruote anteriori [%]', M.qc.alto.scAnt, -0.18, 0.01);
+  P('quarter car, modo alto fra le due di ruota', V.post.f < M.qc.alto.f && M.qc.alto.f < V.ant.f ? 1 : 0, 1, 0);
+  P('quarter car, modo basso: ruota / cassa', M.qc.basso.ruotaSuCassa, 0.101, 0.002); P('quarter car, modo alto: cassa / ruota', M.qc.alto.cassaSuRuota, 0.072, 0.002);
+  // le stesse radici per l'altra strada (il polinomio del quarter car nel nocciolo)
+  { const m = QC.modi(M.qc.c, QC0);
+    P('quarter car, modo basso: come QC.modi', m[0].w / DUEPI, M.qc.basso.f, 1e-8); P('quarter car, modo alto: come QC.modi', m[1].w / DUEPI, M.qc.alto.f, 1e-8);
+    P('quarter car, zeta: come QC.modi', m[0].zeta, M.qc.basso.zeta, 1e-8); }
+  // chi stima meglio lo scuotimento: il quarter car, che i pneumatici li ha
+  P('sullo scuotimento il quarter car sbaglia meno del 2 gdl', M.qc.basso.sc < M.due.scuot.sc ? 1 : 0, 1, 0);
+  // le forme dei ridotti hanno la scala e la fase del modo vero
+  P('2 gdl, scuotimento: stessa cassa sopra l\'avantreno', Cx.mod(Cx.dif(agliAssali(M.due.scuot.x, VEICOLO).z1, V.scuot.z1)), 0, 1e-9);
+  P('quarter car, modo basso: stessa cassa in G_s', Cx.mod(Cx.dif(M.qc.basso.x[0], V.scuot.x[0])), 0, 1e-9);
+  // le due lenti: stessa ampiezza, e dentro ci stanno tutti i pallini
+  P('lenti: stessa ampiezza relativa', M.lenti[0][1] / M.lenti[0][0] / (M.lenti[1][1] / M.lenti[1][0]), 1, 1e-12);
+  P('lente di cassa: da 1.04 Hz', M.lenti[0][0], 1.04, 0.01); P('lente di cassa: a 1.48 Hz', M.lenti[0][1], 1.48, 0.01);
+  // --- molle piu' rigide (cassetto): stesso zeta chiesto, pneumatici e masse fermi ---
+  for (const [pk, beta, f4, f2, fq, sc2, scq, rap] of [
+    [6, 0.07473, [1.4460, 1.5802, 12.4028, 12.5293], [1.5212, 1.6455], [1.4661, 12.4908], 5.20, 1.39, 8.24],
+    [3, 0.05284, [1.9243, 2.1197, 13.0704, 13.3203], [2.1513, 2.3271], [1.9573, 13.2318], 11.80, 1.71, 6.53],
+    [1.5, 0.03737, [2.4089, 2.6753, 14.6303, 15.0643], [3.0425, 3.2911], [2.4610, 14.8823], 26.30, 2.16, 5.84]]) {
+    const N = modelli(veicoloDa(pk));
+    P(`p = ${pk} k: p/k`, N.pk, pk, 1e-9); P(`p = ${pk} k: beta [s]`, N.v.beta, beta, 1e-5);
+    ORDINE.forEach((q, i) => P(`p = ${pk} k, 4 gdl, ${NOMI[q]} [Hz]`, N.veri[q].f, f4[i], 1e-4));
+    P(`p = ${pk} k, 2 gdl, scuotimento [Hz]`, N.due.scuot.f, f2[0], 1e-4); P(`p = ${pk} k, 2 gdl, beccheggio [Hz]`, N.due.becc.f, f2[1], 1e-4);
+    P(`p = ${pk} k, quarter car, basso [Hz]`, N.qc.basso.f, fq[0], 1e-4); P(`p = ${pk} k, quarter car, alto [Hz]`, N.qc.alto.f, fq[1], 1e-4);
+    P(`p = ${pk} k, 2 gdl: scarto sullo scuotimento [%]`, N.due.scuot.sc, sc2, 0.01); P(`p = ${pk} k, quarter car: scarto sullo scuotimento [%]`, N.qc.basso.sc, scq, 0.01);
+    P(`p = ${pk} k: rapporto fra i gruppi`, N.rapporto, rap, 0.01);
+    P(`p = ${pk} k: le lenti non si toccano`, N.lenti[0][1] < N.lenti[1][0] ? 1 : 0, 1, 0);
+  }
+  // agli estremi del cursore i modi oscillano tutti e si riconoscono
+  for (const pk of [1.5, 12]) { const N = modelli(veicoloDa(pk)); P(`p = ${pk} k: quattro modi riconosciuti`, ORDINE.every(q => N.veri[q] && N.veri[q].fd > 0) && N.due.scuot && N.due.becc ? 1 : 0, 1, 0); }
+  Verifica.chiudi('ride_modelli');
+})();
+</script>
+
+<script>
+// <comune:strumenti>
+// ===================================================================
+//  COMUNE: strumenti. Selettore, formati, tela ad alta risoluzione,
+//  testo con pedici ("c_{opt}/2", "m_{s}") e con alone scuro, passi degli assi.
+// ===================================================================
+const $ = id => document.getElementById(id);
+const limita = (v, a, b) => Math.min(b, Math.max(a, v));
+const conSegno = (v, d) => (Math.abs(v) < 0.5 * Math.pow(10, -d) ? '' : (v > 0 ? '+' : '−')) + Math.abs(v).toFixed(d);   // lo zero non ha segno
+const GRADI = 180 / Math.PI;
+// ruoli di colore (gli stessi nomi delle variabili CSS)
+const COL = { czero: '#00b4d8', cinf: '#c9ced8', cmezzi: '#6d8bff', copt: '#e94560', cdue: '#ff9f1c', corr: '#ffffff',
+  inv: '#ffd98a', cassa: '#06d6a0', ruota: '#c39bff', strada: '#8fa3c0', mn0: '#e8ecf3', mn2: '#c084fc',
+  modo1: '#38bdf8', modo2: '#f472b6', sosp: '#6d8bff', pneu: '#ff8a5c',
+  rDato: '#ff6b6b', rScelta: '#ff9f1c', rPrec: '#6d8bff', rCalc: '#4ade80', ridotto: '#6d8bff', completo: '#e8ecf3',
+  testo: '#dfe6f5', muto: '#9aa6b8', fondo: '#0d1117' };
+// accende (classe "on") i pulsanti di un gruppo per cui vale la condizione
+const accendi = (sel, cond) => document.querySelectorAll(sel).forEach(b => b.classList.toggle('on', cond(b)));
+// numero con n cifre significative, senza notazione esponenziale
+const sig = (v, n = 3) => (v === 0 || !isFinite(v) ? String(v) : String(+v.toPrecision(n)));
+// rapporto: due decimali sotto 10, uno sotto 100, nessuno oltre
+const rapporto = r => (r >= 100 ? r.toFixed(0) : r >= 10 ? r.toFixed(1) : r.toFixed(2));
+
+const canvas = $('main-canvas'), ctx = canvas.getContext('2d');
+let CW = 800, CH = 400, U = 13, LAY = null;      // U: corpo del testo sulla tela, in pixel
+function resize() {
+  const c = $('canvas-strip'), dpr = window.devicePixelRatio || 1;
+  CW = Math.max(c.clientWidth - 12, 420); CH = Math.max(c.clientHeight - 12, 200);
+  canvas.style.width = CW + 'px'; canvas.style.height = CH + 'px';
+  canvas.width = Math.round(CW * dpr); canvas.height = Math.round(CH * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const radice = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  U = limita(Math.min(radice * 0.84, CH / 21), 10.5, 19);
+}
+function carattere(px, o) {
+  return `${o.italic ? 'italic ' : ''}${o.bold ? '700 ' : ''}${px}px ${o.mono ? 'Consolas, "Courier New", monospace' : '"Segoe UI", system-ui, sans-serif'}`;
+}
+// nel testo: "_{..}" e' un pedice, "¯{..}" un simbolo soprassegnato (¯{ζ}: la lineetta combinante
+// U+0304 sulla tela non si vede)
+function pezziTesto(t, px, o) {
+  const pezzi = [];
+  for (const s of String(t).split(/(_\{[^}]*\}|¯\{[^}]*\})/)) {
+    if (!s) continue;
+    const m = s.match(/^_\{(.*)\}$/), b = s.match(/^¯\{(.*)\}$/);
+    const p = m ? { s: m[1], sub: true } : b ? { s: b[1], sub: false, bar: true } : { s, sub: false };
+    ctx.font = carattere(p.sub ? px * 0.72 : px, o); p.w = ctx.measureText(p.s).width; pezzi.push(p);
+  }
+  return pezzi;
+}
+function largo(t, px, o = {}) { ctx.save(); const w = pezziTesto(t, px, o).reduce((s, p) => s + p.w, 0); ctx.restore(); return w; }
+// o: { align: 'left' | 'center' | 'right', bold, italic, mono, alone: false per toglierlo }
+function testo(t, x, y, col, px, o = {}) {
+  ctx.save();
+  const pezzi = pezziTesto(t, px, o), w = pezzi.reduce((s, p) => s + p.w, 0);
+  let cx = o.align === 'right' ? x - w : o.align === 'center' ? x - w / 2 : x;
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.lineJoin = 'round';
+  for (const p of pezzi) {
+    ctx.font = carattere(p.sub ? px * 0.72 : px, o);
+    const yy = y + (p.sub ? px * 0.26 : 0);
+    if (o.alone !== false) { ctx.lineWidth = Math.max(3, px * 0.3); ctx.strokeStyle = 'rgba(13,17,23,.93)'; ctx.strokeText(p.s, cx, yy); }
+    ctx.fillStyle = col; ctx.fillText(p.s, cx, yy);
+    if (p.bar) {
+      const yb = yy - 0.97 * px, lw = Math.max(1.1, 0.075 * px), x0 = cx + 0.12 * p.w, x1 = cx + p.w - 0.04 * p.w;
+      if (o.alone !== false) { ctx.lineWidth = lw + 2.4; ctx.strokeStyle = 'rgba(13,17,23,.93)'; ctx.beginPath(); ctx.moveTo(x0, yb); ctx.lineTo(x1, yb); ctx.stroke(); }
+      ctx.lineWidth = lw; ctx.strokeStyle = col; ctx.beginPath(); ctx.moveTo(x0, yb); ctx.lineTo(x1, yb); ctx.stroke();
+    }
+    cx += p.w;
+  }
+  ctx.restore();
+  return w;
+}
+function linea(x0, y0, x1, y1, col, lw, dash) {
+  ctx.save(); ctx.setLineDash(dash || []); ctx.strokeStyle = col; ctx.lineWidth = lw;
+  ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); ctx.restore();
+}
+function pallino(x, y, r, col) {
+  ctx.beginPath(); ctx.arc(x, y, r, 0, DUEPI); ctx.fillStyle = col; ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,.65)'; ctx.lineWidth = 1.5; ctx.stroke();
+}
+function anello(x, y, r, col, lw) {
+  ctx.beginPath(); ctx.arc(x, y, r, 0, DUEPI); ctx.strokeStyle = 'rgba(13,17,23,.9)'; ctx.lineWidth = lw + 2.5; ctx.stroke();
+  ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.stroke();
+}
+function riquadro(x, y, w, h, r, riemp, bordo) {
+  ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+  if (riemp) { ctx.fillStyle = riemp; ctx.fill(); }
+  if (bordo) { ctx.strokeStyle = bordo; ctx.lineWidth = 1.6; ctx.stroke(); }
+}
+function passoBello(grezzo) {
+  const p10 = Math.pow(10, Math.floor(Math.log10(grezzo)));
+  for (const m of [1, 2, 5, 10]) if (m * p10 >= grezzo * 0.999) return m * p10;
+  return 10 * p10;
+}
+const decimali = passo => Math.max(0, -Math.floor(Math.log10(passo) + 1e-9));
+// </comune:strumenti>
+
+// <comune:disegni>
+// ===================================================================
+//  COMUNE: disegni. Molle, ammortizzatori, frecce; il quarter car e il veicolo
+//  visto di fianco, disegnati sulla tela a partire dagli spostamenti.
+//  Stessi colori delle slide: cassa verde, ruote viola, strada grigia.
+// ===================================================================
+function molla(x, ya, yb, larg, spire, col, lw) {
+  const L = yb - ya, t = Math.min(0.12 * Math.abs(L), 7), n = spire * 2;
+  ctx.beginPath(); ctx.moveTo(x, ya); ctx.lineTo(x, ya + t);
+  for (let i = 0; i < n; i++) ctx.lineTo(x + (i % 2 ? -1 : 1) * larg / 2, ya + t + (L - 2 * t) * (i + 0.5) / n);
+  ctx.lineTo(x, yb - t); ctx.lineTo(x, yb);
+  ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.lineJoin = 'round'; ctx.stroke();
+}
+// cilindro attaccato in basso, stelo e pistone attaccati in alto; Lr: lunghezza a riposo
+function ammortizzatore(x, ya, yb, Lr, larg, col, lw) {
+  const y1 = yb - 0.05 * Lr, y0 = y1 - 0.65 * Lr, yp = ya + 0.62 * Lr;
+  ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.lineJoin = 'round';
+  ctx.beginPath(); ctx.moveTo(x, yb); ctx.lineTo(x, y1);
+  ctx.moveTo(x - larg / 2, y0); ctx.lineTo(x - larg / 2, y1); ctx.lineTo(x + larg / 2, y1); ctx.lineTo(x + larg / 2, y0);
+  ctx.moveTo(x, ya); ctx.lineTo(x, yp); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x - 0.36 * larg, yp); ctx.lineTo(x + 0.36 * larg, yp); ctx.lineWidth = lw * 1.8; ctx.stroke();
+}
+// ammortizzatore bloccato (c = infinito): un'asta rigida con due tacche
+function asta(x, ya, yb, larg, col, lw) {
+  ctx.strokeStyle = col; ctx.lineWidth = lw * 1.6; ctx.beginPath(); ctx.moveTo(x, ya); ctx.lineTo(x, yb);
+  for (const y of [ya + 0.35 * (yb - ya), ya + 0.65 * (yb - ya)]) { ctx.moveTo(x - larg / 2, y); ctx.lineTo(x + larg / 2, y); }
+  ctx.stroke();
+}
+function freccia(x0, y0, x1, y1, col, lw, punta) {
+  const L = Math.hypot(x1 - x0, y1 - y0); if (L < 0.5) return;
+  const ux = (x1 - x0) / L, uy = (y1 - y0) / L, p = Math.min(punta || 4 * lw + 3, 0.6 * L);
+  ctx.save(); ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = lw; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1 - ux * p * 0.8, y1 - uy * p * 0.8); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x1 - ux * p - uy * p * 0.45, y1 - uy * p + ux * p * 0.45);
+  ctx.lineTo(x1 - ux * p + uy * p * 0.45, y1 - uy * p - ux * p * 0.45); ctx.closePath(); ctx.fill(); ctx.restore();
+}
+// testata di un riquadro di animazione: fondo, titolo (versione lunga se ci sta) e riga verde
+function testataRiquadro(r, titolo, corto, sotto, colSotto) {
+  const u = U;
+  riquadro(r.x, r.y + 0.35 * u, r.w, r.h - 0.7 * u, 8, 'rgba(255,255,255,.022)', 'rgba(255,255,255,.08)');
+  const riservato = 2.6 * u + 1.2 * u;                                    // posto per il "?"
+  testo(largo(titolo, 1.08 * u, { bold: true }) <= r.w - riservato - 0.8 * u ? titolo : (corto || titolo), r.x + 0.8 * u, r.y + 1.55 * u, COL.testo, 1.08 * u, { bold: true, alone: false });
+  if (sotto) { const px = Math.min(0.98 * u, 0.98 * u * (r.w - 1.6 * u) / largo(sotto, 0.98 * u, { bold: true })); testo(sotto, r.x + 0.8 * u, r.y + 2.95 * u, colSotto || COL.cassa, px, { bold: true, alone: false }); }
+}
+// righe di lettura in fondo a un riquadro: [[testo, colore, grassetto], ...]; il corpo si stringe se non ci stanno
+function righeRiquadro(r, righe) {
+  const u = U, n = righe.length;
+  righe.forEach(([t, col, bold], i) => {
+    const px = Math.min(0.98 * u, 0.98 * u * (r.w - 1.6 * u) / largo(t, 0.98 * u, { bold }));
+    testo(t, r.x + 0.8 * u, r.y + r.h - (1.0 + 1.35 * (n - 1 - i)) * u, col, px, { bold, alone: false });
+  });
+}
+
+// -------------------------------------------------------------------
+//  Il quarter car nel riquadro r = { x, y, w, h } (pixel della tela).
+//   o.titolo, o.titoloCorto, o.sotto     testata (la riga "sotto" e' verde)
+//   o.moto(s) -> { h, y, z }   spostamenti, in unita' di ampiezza della strada, all'ascissa s misurata
+//        dalla ruota in larghezze del riquadro: s = 0 adesso, sotto la ruota; s < 0 strada gia' percorsa
+//        (e tracce di cassa e ruota, allineate nel tempo con la strada); s > 0 strada che arriva (solo h)
+//   o.massimi = { z, y, rs, rt }   ampiezze massime di z, y, z - y, y - h: scelgono la scala perche' tutto
+//        stia nel riquadro (rapporti e fasi restano veri)
+//   o.ammortizzatore   'si' (se manca) | 'no' | 'bloccato'
+//   o.carico = { rel }  variazione del carico a terra adesso, in frazione del carico statico: disegna
+//        l'indicatore N a destra (tacca = carico statico, fondo = ruota che si stacca)
+//   o.nomi = false     senza scritte;   o.verso: scritta sotto la strada
+//   o.righe            [[testo, colore, grassetto], ...] in fondo al riquadro; una riga puo' essere
+//        una funzione geo => [testo, colore, grassetto] (geo e' la geometria restituita qui sotto:
+//        serve, per esempio, a dire se le ampiezze sono state ridotte)
+//  Restituisce la geometria usata: { xc, yB, yW, yR, yBc, yWc, yRc, Hpx, A0, ridotta, wb, ww, hb, hw, yTop, yBot }
+// -------------------------------------------------------------------
+function disegnaQuarterCar(r, o) {
+  const u = U, x0 = r.x, x1 = r.x + r.w, righe = o.righe || [], ferro = '#b9c4d6';
+  testataRiquadro(r, o.titolo || 'Quarter car', o.titoloCorto, o.sotto);
+  // --- geometria, in frazioni dell'altezza utile ---
+  const yTop = r.y + 3.6 * u, yBot = r.y + r.h - (1.1 + 1.35 * righe.length) * u, h = Math.max(60, yBot - yTop);
+  const yB = yTop + 0.20 * h, hb = 0.075 * h, yW = yTop + 0.62 * h, hw = 0.045 * h, yR = yTop + 0.87 * h;
+  const Ls = (yW - hw) - (yB + hb), Lt = yR - (yW + hw);
+  const xc = x0 + 0.76 * r.w, wb = Math.min(0.36 * r.w, 0.62 * h), ww = 0.56 * wb;
+  // ampiezza della strada sullo schermo: ridotta, se serve, perche' tutto stia nel riquadro
+  const mx = Object.assign({ z: 1, y: 1, rs: 1, rt: 1 }, o.massimi || {});
+  const A0 = 0.045 * h, Hpx = Math.min(A0, 0.10 * h / Math.max(1, mx.z, mx.y), 0.3 * Ls / Math.max(mx.rs, 1e-9), 0.5 * Lt / Math.max(mx.rt, 1e-9));
+  const ora = o.moto(0), sx = x => (x - xc) / r.w;
+  const yBc = yB - Hpx * ora.z, yWc = yW - Hpx * ora.y, yRc = yR - Hpx * ora.h;
+
+  ctx.save(); ctx.beginPath(); ctx.rect(x0 + 2, yTop - 0.4 * u, r.w - 4, yBot - yTop + 0.8 * u); ctx.clip();
+  // posizioni di equilibrio
+  for (const [y, col] of [[yB, COL.cassa], [yW, COL.ruota], [yR, COL.strada]]) { ctx.globalAlpha = 0.33; linea(x0 + 6, y, x1 - 6, y, col, 1, [4, 5]); ctx.globalAlpha = 1; }
+  // strada: profilo e terreno
+  ctx.beginPath();
+  for (let x = x0 + 2; x <= x1 - 2; x += 2) { const y = yR - Hpx * o.moto(sx(x)).h; if (x === x0 + 2) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+  ctx.strokeStyle = COL.strada; ctx.lineWidth = 2.4; ctx.stroke();
+  ctx.lineTo(x1 - 2, yBot + u); ctx.lineTo(x0 + 2, yBot + u); ctx.closePath(); ctx.fillStyle = 'rgba(143,163,192,.13)'; ctx.fill();
+  // tracce di cassa e ruota, a sinistra delle masse
+  for (const [yEq, chi, col, xf] of [[yB, 'z', COL.cassa, xc - wb / 2 - 3], [yW, 'y', COL.ruota, xc - ww / 2 - 3]]) {
+    ctx.beginPath();
+    for (let x = x0 + 6; x <= xf; x += 2) { const y = yEq - Hpx * o.moto(sx(x))[chi]; if (x === x0 + 6) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+    ctx.globalAlpha = 0.85; ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.stroke(); ctx.globalAlpha = 1;
+  }
+  // pneumatico (molla p), ruota, sospensione (molla k e ammortizzatore c), cassa
+  molla(xc, yWc + hw, yRc - 0.25 * u, 0.3 * ww, 3, ferro, 1.8);
+  pallino(xc, yRc, 0.28 * u, COL.strada);
+  const amm = o.ammortizzatore || 'si';
+  molla(xc - (amm === 'no' ? 0 : 0.2 * wb), yBc + hb, yWc - hw, 0.2 * wb, 4, ferro, 1.8);
+  if (amm === 'si') ammortizzatore(xc + 0.2 * wb, yBc + hb, yWc - hw, Ls, 0.16 * wb, ferro, 1.8);
+  else if (amm === 'bloccato') asta(xc + 0.2 * wb, yBc + hb, yWc - hw, 0.16 * wb, ferro, 1.8);
+  riquadro(xc - ww / 2, yWc - hw, ww, 2 * hw, 5, 'rgba(195,155,255,.2)', COL.ruota);
+  riquadro(xc - wb / 2, yBc - hb, wb, 2 * hb, 6, 'rgba(6,214,160,.17)', COL.cassa);
+  ctx.restore();
+  const pe = limita(0.3 * h / 4, 0.82 * u, 1.05 * u);
+  if (o.nomi !== false) {
+    testo('m_{s}', xc, yBc + 0.35 * pe, COL.cassa, 1.1 * pe, { align: 'center', bold: true, italic: true });
+    testo('m_{n}', xc, yWc + 0.35 * pe, COL.ruota, pe, { align: 'center', bold: true, italic: true });
+    testo('k', xc - (amm === 'no' ? 0 : 0.2 * wb) - 0.1 * wb - 0.5 * pe, (yBc + hb + yWc - hw) / 2 + 0.3 * pe, ferro, pe, { align: 'right', italic: true });
+    if (amm !== 'no') testo(amm === 'bloccato' ? 'c = ∞' : 'c', xc + 0.2 * wb + 0.08 * wb + 0.5 * pe, (yBc + hb + yWc - hw) / 2 + 0.3 * pe, ferro, pe, { italic: true });
+    testo('p', xc + 0.15 * ww + 0.5 * pe, (yWc + hw + yRc) / 2 + 0.3 * pe, ferro, pe, { italic: true });
+    const xn = o.carico ? x1 - 2.6 * u : x1 - 0.7 * u;
+    testo('z', xn, yB - 0.4 * u, COL.cassa, pe, { align: 'right', bold: true, italic: true });
+    testo('y', xn, yW - 0.4 * u, COL.ruota, pe, { align: 'right', bold: true, italic: true });
+    testo('h', xn, yR - Hpx - 0.5 * u, COL.strada, pe, { align: 'right', bold: true, italic: true });
+  }
+  testo(o.verso === undefined ? '← la strada scorre' : o.verso, x0 + 0.8 * u, Math.min(yBot + 0.2 * u, yR + Hpx + 1.25 * u), COL.muto, 0.82 * u, { italic: true });
+  // --- indicatore del carico a terra: una colonna a destra, alta quanto il carico in quell'istante ---
+  if (o.carico) {
+    const xg = x1 - 1.35 * u, y0 = yR - 0.2 * u, Lg = 0.42 * h, rel = o.carico.rel, liv = limita(0.5 * (1 + rel), 0, 1.05);
+    linea(xg, y0, xg, y0 - Lg, 'rgba(255,255,255,.18)', 0.7 * u);
+    linea(xg, y0, xg, y0 - Lg * liv, 1 + rel <= 0 ? COL.copt : COL.pneu, 0.7 * u);
+    linea(xg - 0.75 * u, y0 - 0.5 * Lg, xg + 0.75 * u, y0 - 0.5 * Lg, '#ffffff', 1.4);
+    testo('N', xg, y0 - Lg - 0.5 * u, 1 + rel <= 0 ? COL.copt : COL.pneu, pe, { align: 'center', bold: true, italic: true });
+  }
+  const geo = { xc, yB, yW, yR, yBc, yWc, yRc, Hpx, A0, ridotta: Hpx < 0.999 * A0, wb, ww, hb, hw, yTop, yBot };
+  righeRiquadro(r, righe.map(x => (typeof x === 'function' ? x(geo) : x)));
+  return geo;
+}
+
+// -------------------------------------------------------------------
+//  Il veicolo visto di fianco nel riquadro r, AVANTRENO A DESTRA (xi cresce verso destra,
+//  origine in G_s), come nelle slide.
+//   o.v              veicolo (servono a1, a2)
+//   o.ruote          true (se manca): modello a 4 gdl, con masse non sospese e pneumatici;
+//                    false: modello a 2 gdl, pneumatici rigidi (le molle poggiano sulla strada)
+//   o.stato = { zs, th, y1, y2, h1, h2 }   spostamenti [m] e beccheggio [rad]; quello che manca vale 0
+//   o.scala          pixel per metro di spostamento verticale (l'esagerazione la sceglie la pagina)
+//   o.xiMin, o.xiMax campo di xi mostrato [m] (per far stare i nodi lontani)
+//   o.strada(xi) -> h [m]   profilo della strada (se manca: piana)
+//   o.asse           true: disegna anche l'asse della cassa, prolungato su tutto il riquadro
+//   o.nodi = [{ d, col, nome }]            nodi segnati sull'asse della cassa a riposo
+//   o.ventagli = [{ d, col, amp }]         la cassa ruotata attorno al nodo d: rette a +-amp e +-amp/2 [rad]
+//   o.nomi = false   senza scritte;  o.ammortizzatori = false: solo le molle
+//   o.alfa           opacita' del veicolo (per sovrapporne due)
+//  Restituisce { X(xi), Yz(xi, z), yG, yS, scala, ppm } per le aggiunte della pagina
+// -------------------------------------------------------------------
+function disegnaVeicolo(r, o) {
+  const u = U, v = o.v, st = Object.assign({ zs: 0, th: 0, y1: 0, y2: 0, h1: 0, h2: 0 }, o.stato || {}), ferro = '#b9c4d6';
+  const ruote = o.ruote !== false, amm = o.ammortizzatori !== false, sc = o.scala || 0;
+  const xiMin = o.xiMin === undefined ? -v.a2 - 1.0 : o.xiMin, xiMax = o.xiMax === undefined ? v.a1 + 1.0 : o.xiMax;
+  const ppm = r.w / (xiMax - xiMin), X = xi => r.x + (xi - xiMin) * ppm;
+  // quote, in frazioni dell'altezza del riquadro
+  const yG = r.y + 0.25 * r.h, hb = Math.min(0.075 * r.h, 0.16 * ppm), yW = r.y + 0.66 * r.h, hw = 0.042 * r.h, yS = r.y + (ruote ? 0.90 : 0.66) * r.h;
+  const z = xi => st.zs + xi * st.th, Yz = (xi, zz) => yG - sc * (zz === undefined ? z(xi) : zz);
+  const strada = o.strada || (() => 0), assali = [[v.a1, st.y1, st.h1, '1'], [-v.a2, st.y2, st.h2, '2']];
+  const lar = Math.min(0.46 * ppm, 0.11 * r.w), pe = limita(0.03 * r.h + 0.45 * u, 0.78 * u, 1.0 * u);
+  ctx.save(); ctx.beginPath(); ctx.rect(r.x, r.y, r.w, r.h); ctx.clip();
+  // --- asse della cassa a riposo, con G_s e le tacche degli assali ---
+  ctx.globalAlpha = 0.5; linea(r.x + 4, yG, r.x + r.w - 4, yG, COL.muto, 1, [4, 5]); ctx.globalAlpha = 1;
+  for (const xi of [v.a1, -v.a2]) linea(X(xi), yG - 0.35 * u, X(xi), yG + 0.35 * u, COL.muto, 1.2);
+  // --- ventagli: la cassa ruotata attorno a un nodo ---
+  for (const f of o.ventagli || []) {
+    if (!isFinite(f.d)) { for (const k of [-1, -0.5, 0.5, 1]) { ctx.globalAlpha = 0.35; linea(r.x, yG - sc * k * f.amp, r.x + r.w, yG - sc * k * f.amp, f.col, 1.1); ctx.globalAlpha = 1; } continue; }
+    for (const k of [-1, -0.5, 0.5, 1]) { ctx.globalAlpha = 0.35; linea(r.x, yG - sc * k * f.amp * (xiMin - f.d), r.x + r.w, yG - sc * k * f.amp * (xiMax - f.d), f.col, 1.1); ctx.globalAlpha = 1; }
+  }
+  // --- strada ---
+  ctx.beginPath();
+  for (let x = r.x; x <= r.x + r.w; x += 2) { const y = yS - sc * strada(xiMin + (x - r.x) / ppm); if (x === r.x) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+  ctx.strokeStyle = COL.strada; ctx.lineWidth = 2.2; ctx.stroke();
+  ctx.lineTo(r.x + r.w, r.y + r.h); ctx.lineTo(r.x, r.y + r.h); ctx.closePath(); ctx.fillStyle = 'rgba(143,163,192,.13)'; ctx.fill();
+  ctx.globalAlpha = o.alfa === undefined ? 1 : o.alfa;
+  // --- assali: sospensione (molla e ammortizzatore), massa non sospesa, pneumatico ---
+  for (const [xi, yy, hh] of assali) {
+    const x = X(xi), ySopra = Yz(xi) + hb, yRuota = yW - sc * yy, yTerra = yS - sc * hh, ySotto = ruote ? yRuota - hw : yTerra;
+    const Lr = (ruote ? yW - hw : yS) - (yG + hb);
+    if (amm) { molla(x - 0.24 * lar, ySopra, ySotto, 0.3 * lar, 4, ferro, 1.6); ammortizzatore(x + 0.24 * lar, ySopra, ySotto, Lr, 0.24 * lar, ferro, 1.6); }
+    else molla(x, ySopra, ySotto, 0.3 * lar, 4, ferro, 1.6);
+    if (ruote) {
+      molla(x, yRuota + hw, yTerra - 0.2 * u, 0.26 * lar, 3, ferro, 1.6);
+      riquadro(x - 0.5 * lar, yRuota - hw, lar, 2 * hw, 4, 'rgba(195,155,255,.2)', COL.ruota);
+    }
+    pallino(x, yTerra, 0.24 * u, COL.strada);
+  }
+  // --- cassa: una trave fra i due sbalzi, traslata e ruotata (rotazione esagerata come gli spostamenti) ---
+  const xa = -v.a2 - 0.55, xb = v.a1 + 0.55;
+  ctx.beginPath(); ctx.moveTo(X(xa), Yz(xa) - hb); ctx.lineTo(X(xb), Yz(xb) - hb); ctx.lineTo(X(xb), Yz(xb) + hb); ctx.lineTo(X(xa), Yz(xa) + hb); ctx.closePath();
+  ctx.fillStyle = 'rgba(6,214,160,.17)'; ctx.fill(); ctx.strokeStyle = COL.cassa; ctx.lineWidth = 1.6; ctx.lineJoin = 'round'; ctx.stroke();
+  if (o.asse) linea(r.x, Yz(xiMin), r.x + r.w, Yz(xiMax), o.asseCol || COL.cassa, 1.2);
+  ctx.globalAlpha = 1;
+  // G_s: il segno a quattro spicchi
+  { const x = X(0), y = Yz(0), rg = 0.42 * u;
+    ctx.beginPath(); ctx.arc(x, y, rg, 0, DUEPI); ctx.fillStyle = '#0d1117'; ctx.fill(); ctx.strokeStyle = COL.cassa; ctx.lineWidth = 1.4; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y, rg, 0, Math.PI / 2); ctx.closePath(); ctx.moveTo(x, y); ctx.arc(x, y, rg, Math.PI, 1.5 * Math.PI); ctx.closePath(); ctx.fillStyle = COL.cassa; ctx.fill(); }
+  // --- nodi sull'asse a riposo ---
+  for (const n of o.nodi || []) {
+    if (!isFinite(n.d) || n.d < xiMin || n.d > xiMax) continue;
+    pallino(X(n.d), yG, 0.4 * u, n.col);
+    if (n.nome) testo(n.nome, X(n.d), yG - 0.85 * u, n.col, 1.0 * u, { align: 'center', bold: true });
+  }
+  if (o.nomi !== false) {
+    testo('G_{s}', X(0) + 0.7 * u, Yz(0) - hb - 0.35 * u, COL.cassa, pe, { bold: true, italic: true });
+    for (const [xi, yy, hh, i] of assali) {
+      const x = X(xi), ym = (Yz(xi) + hb + (ruote ? yW - sc * yy - hw : yS - sc * hh)) / 2 + 0.3 * pe;
+      testo(`k_{${i}}`, x - 0.24 * lar - 0.22 * lar - 0.25 * pe, ym, ferro, pe, { align: 'right', italic: true });
+      if (amm) testo(`c_{${i}}`, x + 0.24 * lar + 0.18 * lar + 0.25 * pe, ym, ferro, pe, { italic: true });
+      if (ruote) testo(`p_{${i}}`, x + 0.2 * lar + 0.3 * pe, (yW - sc * yy + hw + yS - sc * hh) / 2 + 0.3 * pe, ferro, pe, { italic: true });
+      testo(i === '1' ? 'ant.' : 'post.', x, r.y + r.h - 0.35 * u, COL.muto, 0.8 * u, { align: 'center', italic: true });
+    }
+  }
+  ctx.restore();
+  return { X, Yz, yG, yS, yW, hb, hw, scala: sc, ppm, xiMin, xiMax };
+}
+
+// al rallentatore sopra 1 Hz: la frequenza con cui un moto a f Hz viene mostrato sullo schermo
+const fMostrata = f => (f <= 1 ? f : Math.pow(f, 0.4));
+// </comune:disegni>
+
+// ===================================================================
+//  PAGINA: stato. S e' tutto quello che l'utente puo' cambiare; cursori e
+//  pulsanti sono solo viste dello stato.
+// ===================================================================
+const CORSO = { pk: P_SU_K_CORSO, rip: 1 };
+const S = {
+  ...CORSO,                                      // pk: rapporto p/k; rip: velocita' dell'animazione
+  modo: 'scuot',                                 // il modo che si muove: scuot | becc | post | ant
+  passo: 1,                                      // il passo attivo del filo; 0 = tutto in evidenza
+  libera: false,                                 // il cassetto "esplora liberamente" e' aperto
+  pausa: false,
+};
+const ANIM = { th: 0 };                          // fase del moto [rad], la stessa per i tre disegni
+// i colori: le righe (i modelli) e le colonne (i gruppi di modi) non usano gli stessi, perche' il quarter car
+// non e' "il modello delle ruote"
+const COLM = { vero: COL.completo, due: COL.modo1, qc: COL.cdue };
+const COLG = [COL.cassa, COL.ruota], TINTA = ['6,214,160', '195,155,255'];
+const colGruppo = q => (q === 'scuot' || q === 'becc' ? COL.cassa : COL.ruota);
+const hz = f => (f >= 10 ? f.toFixed(1) : f.toFixed(2));          // nei testi, come sulla slide
+const hz2 = f => f.toFixed(2);                                     // nella figura: due decimali, per distinguere 12.20, 12.26, 12.28
+const perc = (e, d = 1) => conSegno(e, d) + ' %';
+const pc = r => Math.round(100 * r);
+// "circa 10 volte": intero se ci si arriva a meno di 0.15, altrimenti un decimale
+const volte = r => (Math.abs(r - Math.round(r)) < 0.15 ? String(Math.round(r)) : r.toFixed(1));
+const alCorso = () => Math.abs(S.pk - P_SU_K_CORSO) < 1e-9;
+let M_ = null;
+function modello() { if (!M_ || M_.chiave !== S.pk) { M_ = modelli(veicoloDa(S.pk)); M_.chiave = S.pk; } return M_; }
+function valoriDelCorso() { Object.assign(S, CORSO); }
+function scegliModo(q) { S.modo = q; sincronizza(); }
+// il passo 2 parla del 2 gdl e il 3 del quarter car: si parte da un modo che quel modello ha
+function preparaPasso(n) {
+  if (n === 2 && (S.modo === 'post' || S.modo === 'ant')) S.modo = 'scuot';
+  if (n === 3 && S.modo === 'becc') S.modo = 'scuot';
+}
+
+// ===================================================================
+//  PAGINA: il filo. Quattro passi; "evidenza" nomina le parti della figura
+//  che il passo usa: nella mappa l'asse intero (panorama) e le tre righe
+//  delle lenti (riga-4, riga-2, riga-qc); sotto, i tre disegni che si
+//  muovono (anim-4, anim-2, anim-qc).
+// ===================================================================
+const PASSI = [
+  { titolo: 'Quattro modi, in due gruppi lontani', evidenza: ['panorama', 'riga-4', 'anim-4'],
+    fai: 'tocca una per una le quattro frequenze del veicolo completo: i pallini bianchi, o i pulsanti sotto la figura.',
+    guarda: () => { const M = modello(), V = M.veri; return `due modi <b>di cassa</b>, a ${hz(V.scuot.f)} e ${hz(V.becc.f)} Hz: scuotimento e beccheggio (spostamento delle ruote: ${pc(V.scuot.ruotaSuCassa)} % di quello della cassa). Due modi <b>di ruota</b>, a ${hz(V.post.f)} e ${hz(V.ant.f)} Hz: saltella un assale (spostamento della cassa: ${pc(V.post.cassaSuRuota)} % di quello della ruota). I modi di ruota stanno <b>circa ${volte(M.rapporto)} volte più in alto</b>.`; } },
+  { titolo: 'Il 2 gdl di cassa: i due modi bassi', evidenza: ['riga-4', 'riga-2', 'anim-4', 'anim-2'],
+    fai: 'tocca scuotimento e beccheggio; poi prova un modo di ruota.',
+    guarda: () => { const D = modello().due; return `con i pneumatici rigidi restano <i>z<sub>s</sub></i> e <i>θ</i>. Il modello dà ${hz2(D.scuot.f)} e ${hz2(D.becc.f)} Hz: <b>${perc(D.scuot.sc)} e ${perc(D.becc.sc)}</b> rispetto al veicolo completo (i segmenti azzurri). Un po’ alte: manca la cedevolezza dei pneumatici, che lavorano in serie alle molle. Le ruote non le ha: sui due modi alti non dice niente.`; } },
+  { titolo: 'Il quarter car: un modo basso e uno alto', evidenza: ['riga-4', 'riga-qc', 'anim-4', 'anim-qc'],
+    fai: 'tocca lo scuotimento, poi un modo di ruota, poi il beccheggio.',
+    guarda: () => { const M = modello(), Q = M.qc; return `è <b>tutto il veicolo</b>, non un quarto: <i>m<sub>s</sub></i> è la cassa intera, <i>m<sub>n</sub></i> le ruote dei due assali, che si muovono insieme. Dà ${hz2(Q.basso.f)} Hz, <b>${perc(Q.basso.sc)} sullo scuotimento</b>, e ${hz2(Q.alto.f)} Hz, fra le due frequenze di ruota (${hz2(M.veri.post.f)} e ${hz2(M.veri.ant.f)}). Il beccheggio non ce l’ha.`; } },
+  { titolo: 'Chi stima che cosa', evidenza: ['panorama', 'riga-4', 'riga-2', 'riga-qc', 'anim-4', 'anim-2', 'anim-qc'],
+    fai: 'tocca i quattro modi e guarda quali modelli si muovono.',
+    guarda: () => { const M = modello(); return `lo <b>scuotimento</b> lo stimano tutti e due (${perc(M.due.scuot.sc)} e ${perc(M.qc.basso.sc)}); il <b>beccheggio</b> solo il 2 gdl; le <b>ruote</b> solo il quarter car. Non sono «un modello per le frequenze basse e uno per le alte»: il quarter car copre tutta la banda, e per questo servirà per le vibrazioni forzate. Regge tutto perché i due gruppi sono lontani.`; } },
+];
+
+// <comune:filo>
+// ===================================================================
+//  COMUNE: filo. Le pagine non hanno scene: hanno UNA figura, che resta
+//  sempre la stessa, e a destra un filo in passi numerati. Ogni passo dice
+//  che cosa fare e che cosa guardare, e mette in evidenza nella figura cio'
+//  di cui parla (il resto viene velato); il disegno non cambia.
+//
+//  La pagina dichiara
+//    PASSI = [{ titolo, fai, guarda, evidenza: ['nome', ...] }, ...]
+//        titolo, fai, guarda: testo HTML, oppure funzione che lo restituisce
+//        (cosi' puo' riportare i numeri del momento); evidenza: i nomi delle
+//        parti della figura di cui il passo parla
+//    S.passo    1..N il passo attivo; 0 = tutto in evidenza (modalita' libera)
+//    S.libera   il cassetto "esplora liberamente" e' aperto
+//    S.pausa    animazione ferma
+//    sincronizza()   riporta lo stato sui controlli (e chiama sincronizzaFilo)
+//    avanza(dt)      fa avanzare l'animazione di dt secondi (non in pausa)
+//    draw()          ridisegna la tela
+//    impagina()      dispone la figura sulla tela (riempie LAY)
+//  e, se servono: preparaPasso(n) (porta lo stato dove il passo lo vuole),
+//  valoriDelCorso() (rimette i parametri del veicolo del corso).
+//
+//  Qui c'e' il meccanismo: la colonna dei passi, i tasti (1..N = passo,
+//  0 = modalita' libera, frecce = passo prima e dopo, barra = pausa),
+//  l'indirizzo "#passo=N" (lo usano i pulsanti delle slide; vale anche al
+//  primo caricamento da file://), il cassetto e il ciclo dei quadri.
+// ===================================================================
+const nPassi = () => PASSI.length;
+const _testo = v => (typeof v === 'function' ? v() : (v || ''));
+// la parte "nome" della figura e' in evidenza? (in modalita' libera lo sono tutte)
+function inEvidenza(...nomi) {
+  if (!S.passo) return true;
+  const ev = PASSI[S.passo - 1].evidenza || [];
+  return nomi.some(n => ev.includes(n));
+}
+// velo scuro sopra una parte della figura che il passo attivo non usa
+function velo(x, y, w, h, forza = 0.66) {
+  ctx.save(); ctx.fillStyle = `rgba(13,17,23,${forza})`; ctx.fillRect(x, y, w, h); ctx.restore();
+}
+function creaFilo() {
+  $('filo-passi').innerHTML = PASSI.map((p, i) => `<div class="passo" data-passo="${i + 1}" title="passo ${i + 1} (tasto ${i + 1})">`
+    + `<div class="tit"><span class="n">${i + 1}</span><span class="t"></span></div>`
+    + `<div class="corpo"><div class="fai"></div><div class="guarda"></div></div></div>`).join('');
+  document.querySelectorAll('#filo-passi .passo').forEach(el => el.addEventListener('click', e => {
+    if (e.target.closest('button, a, input')) return;
+    impostaPasso(+el.dataset.passo);
+  }));
+  $('b-libera').addEventListener('click', () => apriLibera(!S.libera));
+  const corso = $('b-corso');
+  if (corso) corso.addEventListener('click', () => { if (typeof valoriDelCorso === 'function') valoriDelCorso(); sincronizza(); });
+}
+function impostaPasso(n) {
+  S.passo = limita(n, 0, nPassi());
+  if (S.passo && typeof preparaPasso === 'function') preparaPasso(S.passo);
+  scriviIndirizzo(); sincronizza();
+}
+function apriLibera(si) {
+  S.libera = si;
+  if (si) S.passo = 0; else if (!S.passo) S.passo = 1;
+  $('libera').classList.toggle('on', si);
+  scriviIndirizzo(); ridimensiona(); sincronizza();
+}
+// da chiamare dentro sincronizza(): passo acceso, testi dei passi (riscritti solo se cambiano)
+const _scritto = new Map();
+function _scrivi(el, html) { if (_scritto.get(el) !== html) { el.innerHTML = html; _scritto.set(el, html); } }
+function sincronizzaFilo() {
+  const filo = $('filo');
+  document.querySelectorAll('#filo-passi .passo').forEach((el, i) => {
+    const p = PASSI[i], fai = _testo(p.fai), guarda = _testo(p.guarda);
+    el.classList.toggle('on', i + 1 === S.passo);
+    _scrivi(el.querySelector('.t'), _testo(p.titolo));
+    _scrivi(el.querySelector('.fai'), fai ? `<span class="et">fai</span>${fai}` : '');
+    _scrivi(el.querySelector('.guarda'), guarda ? `<span class="et">guarda</span>${guarda}` : '');
+  });
+  // se la colonna non basta, dei passi non attivi resta solo il titolo
+  filo.classList.remove('compatto');
+  if (filo.scrollHeight > filo.clientHeight + 2) filo.classList.add('compatto');
+  const b = $('b-libera');
+  b.textContent = S.libera ? 'chiudi la modalità libera ▴' : 'esplora liberamente ▾';
+  b.classList.toggle('on', S.libera);
+}
+function alternaPausa() { S.pausa = !S.pausa; sincronizza(); }
+// "#passo=N" (o "?passo=N"); senza indicazione si parte dal passo 1
+function passoDaIndirizzo() {
+  const m = (location.hash + '&' + location.search).match(/passo=(\d+)/i);
+  if (!m) return null;
+  const n = +m[1];
+  return n >= 0 && n <= nPassi() ? n : null;
+}
+function scriviIndirizzo() {
+  if (passoDaIndirizzo() === S.passo) return;
+  try { history.replaceState(null, '', '#passo=' + S.passo); } catch (e) { /* da file:// puo' non essere permesso: pazienza */ }
+}
+window.addEventListener('hashchange', () => {
+  const n = passoDaIndirizzo();
+  if (n === null || n === S.passo) return;
+  if (n === 0) apriLibera(true); else impostaPasso(n);
+});
+function collegaTasti() {
+  document.addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const suCursore = e.target && e.target.tagName === 'INPUT';
+    if (e.key.length === 1 && e.key >= '1' && e.key <= String(nPassi())) { impostaPasso(+e.key); e.preventDefault(); }
+    else if (e.key === '0') { apriLibera(!S.libera); e.preventDefault(); }
+    else if (e.key === ' ') { alternaPausa(); e.preventDefault(); }
+    else if (!suCursore && (e.key === 'ArrowRight' || e.key === 'ArrowDown') && S.passo < nPassi()) { impostaPasso(S.passo + 1); e.preventDefault(); }
+    else if (!suCursore && (e.key === 'ArrowLeft' || e.key === 'ArrowUp') && S.passo > 1) { impostaPasso(S.passo - 1); e.preventDefault(); }
+  });
+  // dopo un clic il pulsante non tiene il fuoco: cosi' la barra spaziatrice resta la pausa
+  document.addEventListener('click', e => { const b = e.target.closest('button'); if (b) b.blur(); });
+}
+function ridimensiona() { resize(); impagina(); posizionaBottoni(); Aiuto.posiziona(); }
+window.addEventListener('resize', () => { ridimensiona(); sincronizza(); });
+// l'avvio, uguale in tutte le pagine: il passo viene dall'indirizzo (le slide aprono "#passo=N")
+function avviaFilo() {
+  creaFilo(); collegaComandi(); collegaTasti(); Aiuto.init();
+  const n = passoDaIndirizzo();
+  S.passo = n === null ? 1 : n; S.libera = n === 0;
+  $('libera').classList.toggle('on', S.libera);
+  ridimensiona();
+  if (typeof vistaAuto === 'function') vistaAuto(true);
+  if (S.passo && typeof preparaPasso === 'function') preparaPasso(S.passo);
+  sincronizza();
+  ridimensiona();                      // i testi dei passi possono aver cambiato l'altezza delle fasce
+  requestAnimationFrame(quadro);
+}
+// il ciclo dei quadri: dt in secondi, mai piu' di un decimo (scheda in secondo piano, finestra spostata)
+let ULTIMO = null;
+function quadro(t) {
+  const dt = ULTIMO === null ? 0 : Math.min(0.1, (t - ULTIMO) / 1000); ULTIMO = t;
+  if (!S.pausa) avanza(dt);
+  draw();
+  requestAnimationFrame(quadro);
+}
+// </comune:filo>
+
+// ===================================================================
+//  PAGINA: pannelli. sincronizza() riporta lo stato sui controlli.
+// ===================================================================
+function sincronizza() {
+  sincronizzaFilo();
+  const M = modello(), t = M.veri[S.modo], fv = t.fd || t.f, rall = fv / (fMostrata(fv) * S.rip);
+  accendi('#seg-modo button', b => b.dataset.m === S.modo);
+  $('b-pausa').textContent = S.pausa ? 'riprendi' : 'pausa'; $('b-pausa').classList.toggle('on', S.pausa);
+  $('tempo-nota').textContent = `ampiezza esagerata e tenuta costante · ${S.pausa ? 'in pausa' : rall > 1.15 ? `al rallentatore, ${rall.toFixed(1)} volte più lento` : 'in tempo reale'}`;
+  $('pk-slider').value = S.pk; $('pk-val').textContent = `p = ${S.pk.toFixed(1)} k`;
+  accendi('#seg-pk button', b => (b.dataset.pk === 'corso' ? alCorso() : Math.abs(+b.dataset.pk - S.pk) < 1e-9));
+  accendi('#seg-rip button', b => Math.abs(+b.dataset.r - S.rip) < 1e-9);
+  $('pk-nota').innerHTML = `${alCorso() ? 'Il veicolo del corso' : `Con <i>p</i> = ${S.pk.toFixed(1)} <i>k</i>`}: modi di ruota <b>circa ${volte(M.rapporto)} volte</b> più in alto. Sullo scuotimento: 2 gdl di cassa <b>${perc(M.due.scuot.sc)}</b>, quarter car <b>${perc(M.qc.basso.sc)}</b>.`;
+  impagina(); posizionaBottoni();
+}
+
+// ===================================================================
+//  PAGINA: impaginazione della tela. In alto la mappa delle frequenze
+//  (l'asse intero e, sotto, le due lenti con una riga per modello); in
+//  basso i tre disegni che si muovono.
+// ===================================================================
+const PAN = [0.5, 30];                                             // l'asse intero [Hz]
+function impagina() {
+  const u = U, W = CW, H = CH, gap = 0.6 * u;
+  // la mappa non scende sotto 18.8 u: le tre righe delle lenti portano due righe di scritte ciascuna
+  const hm = Math.round(limita(0.47 * H, 18.8 * u, 25 * u)), ya = hm + gap, wa = (W - 2 * gap) / 3;
+  const xe = 11.5 * u, xr = W - 0.9 * u, wl = (xr - xe - 2.2 * u) / 2;                 // colonna dei nomi; le due lenti
+  const yL0 = 7.6 * u, yL1 = hm - 2.3 * u;
+  LAY = { W, H, mappa: { x: 0, y: 0, w: W, h: hm }, xe, xr, yb0: 3.3 * u, yb1: 4.7 * u, yL0, yL1, hr: (yL1 - yL0) / 3,
+    lenti: [{ x: xe, w: wl }, { x: xr - wl, w: wl }],
+    box: [0, 1, 2].map(i => ({ x: i * (wa + gap), y: ya, w: wa, h: Math.max(60, H - ya) })) };
+  return LAY;
+}
+// PAGINA: dove stanno la mappa e i tre disegni, per mettere i "?" e le schede di aiuto
+const riquadroAiuto = (r, sopra) => () => ({ x: r().x, w: r().w, y: r().y + 0.55 * U, dx: -0.45 * U, sopra });
+const GRAFICI_AIUTO = {
+  mappa: riquadroAiuto(() => LAY.mappa, 'quarter'), completo: riquadroAiuto(() => LAY.box[0], 'quarter'),
+  duegdl: riquadroAiuto(() => LAY.box[1], 'quarter'), quarter: riquadroAiuto(() => LAY.box[2], 'completo'),
+};
+
+// --- la mappa delle frequenze ---
+const Xp = f => LAY.xe + (LAY.xr - LAY.xe) * Math.log(f / PAN[0]) / Math.log(PAN[1] / PAN[0]);
+const XL = (i, f) => { const Le = LAY.lenti[i], [a, b] = modello().lenti[i]; return Le.x + Le.w * Math.log(f / a) / Math.log(b / a); };
+const yRiga = r => LAY.yL0 + (r + 0.5) * LAY.hr;
+// zone sensibili al mouse, rifatte a ogni quadro: toccarne una sceglie il modo
+const ZONE = [];
+const zona = (x0, y0, x1, y1, modo) => ZONE.push({ x0, y0, x1, y1, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, modo });
+function zonaSotto(p) {
+  let scelta = null, dMin = Infinity;
+  for (const z of ZONE) {
+    if (p.x < z.x0 || p.x > z.x1 || p.y < z.y0 || p.y > z.y1) continue;
+    const d = Math.hypot(p.x - z.cx, p.y - z.cy); if (d < dMin) { dMin = d; scelta = z; }
+  }
+  return scelta;
+}
+// un pallino in una lente (i: lente, r: riga) alla frequenza f, con la sua scritta su due righe a sinistra (lato -1)
+// o a destra (+1). modo: quello che si sceglie toccandolo; o.stima: i modi di cui il pallino e' la stima (se piu' di
+// uno); o.vuoto: cerchio vuoto, "questo modello quel modo non ce l'ha"
+const SEGNI = [];
+function segno(i, r, f, col, righe, lato, modo, o = {}) { SEGNI.push({ i, r, f, col, righe, lato, modo, o }); }
+// li disegna tutti insieme: prima i cerchi attorno al modo scelto, poi i pallini (due pallini vicini non si coprono)
+function posaSegni() {
+  const u = U, rr = 0.46 * u;
+  for (const s of SEGNI) {
+    if (!(s.o.stima || [s.modo]).includes(S.modo)) continue;
+    const x = XL(s.i, s.f), y = yRiga(s.r);
+    ctx.beginPath(); ctx.arc(x, y, rr + 0.48 * u, 0, DUEPI); ctx.fillStyle = 'rgba(255,255,255,.13)'; ctx.fill(); anello(x, y, rr + 0.48 * u, '#ffffff', 1.3);
+  }
+  for (const { i, r, f, col, righe, lato, modo, o } of SEGNI) {
+    const x = XL(i, f), y = yRiga(r);
+    if (o.vuoto) anello(x, y, rr, col, 1.6); else pallino(x, y, rr, col);
+    const xt = x + lato * (rr + 0.8 * u), al = lato > 0 ? 'left' : 'right';
+    const w = Math.max(...righe.map((t, j) => testo(t[0], xt, y + (j ? 1.05 : -0.38) * u, t[1] || col, (j ? 0.85 : 0.95) * u, { align: al, bold: !j && !o.vuoto, italic: !!o.vuoto })));
+    zona(x - 0.85 * u, y - 0.85 * u, x + 0.85 * u, y + 0.85 * u, modo);
+    zona(lato > 0 ? xt : xt - w, y - 1.3 * u, lato > 0 ? xt + w : xt, y + 1.3 * u, modo);
+  }
+  SEGNI.length = 0;
+}
+function disegnaMappa() {
+  const u = U, L = LAY, M = modello(), V = M.veri, m = L.mappa, { yb0, yb1 } = L, ym = (yb0 + yb1) / 2;
+  riquadro(m.x, m.y + 0.2 * u, m.w, m.h - 0.4 * u, 8, 'rgba(255,255,255,.022)', 'rgba(255,255,255,.08)');
+  // --- testata ---
+  const wt = testo('Le frequenze proprie: chi stima che cosa', 0.8 * u, 1.5 * u, COL.testo, 1.08 * u, { bold: true, alone: false });
+  const nota = alCorso() ? 'il veicolo del corso, con i suoi ammortizzatori' : `molle diverse da quelle del corso: p = ${S.pk.toFixed(1)} k`;
+  if (0.8 * u + wt + 1.4 * u + largo(nota, 0.92 * u) < m.w - 3.4 * u) testo(nota, 0.8 * u + wt + 1.4 * u, 1.5 * u, alCorso() ? COL.muto : COL.inv, 0.92 * u, { alone: false });
+
+  // --- tutta la banda: l'asse logaritmico, i due gruppi, le quattro frequenze vere ---
+  testo('tutta la banda', 0.8 * u, ym - 0.1 * u, COL.testo, 0.98 * u, { bold: true, alone: false });
+  testo('0.5 – 30 Hz, scala log.', 0.8 * u, ym + 1.05 * u, COL.muto, 0.82 * u, { alone: false });
+  linea(L.xe, yb1, L.xr, yb1, 'rgba(255,255,255,.5)', 1.5);
+  for (let e = -1; e <= 1; e++) for (let k = 1; k <= 9; k++) {
+    const f = k * Math.pow(10, e); if (f < PAN[0] * 0.999 || f > PAN[1] * 1.001) continue;
+    linea(Xp(f), yb1, Xp(f), yb1 + (k === 1 ? 0.42 : 0.22) * u, 'rgba(255,255,255,.5)', 1);
+  }
+  for (const f of [0.5, 1, 2, 5, 10, 20]) testo(String(f), Xp(f), yb1 + 1.3 * u, '#a3adbd', 0.85 * u, { align: 'center', mono: true, alone: false });
+  testo('30 Hz', L.xr + 0.5 * u, yb1 + 1.3 * u, '#a3adbd', 0.85 * u, { align: 'right', mono: true, alone: false });
+  M.lenti.forEach(([a, b], i) => {
+    const x0 = Xp(a), x1 = Xp(b), Le = L.lenti[i];
+    ctx.save();
+    // la lente: dal riquadro sull'asse al diagramma ingrandito
+    ctx.beginPath(); ctx.moveTo(x0, yb1); ctx.lineTo(Le.x, L.yL0); ctx.lineTo(Le.x + Le.w, L.yL0); ctx.lineTo(x1, yb1); ctx.closePath();
+    ctx.fillStyle = `rgba(${TINTA[i]},.05)`; ctx.fill();
+    ctx.fillStyle = `rgba(${TINTA[i]},.17)`; ctx.fillRect(x0, yb0, x1 - x0, yb1 - yb0);
+    ctx.strokeStyle = `rgba(${TINTA[i]},.75)`; ctx.lineWidth = 1.2; ctx.strokeRect(x0, yb0, x1 - x0, yb1 - yb0);
+    ctx.restore();
+    linea(x0, yb1, Le.x, L.yL0, `rgba(${TINTA[i]},.45)`, 1); linea(x1, yb1, Le.x + Le.w, L.yL0, `rgba(${TINTA[i]},.45)`, 1);
+    testo(i ? 'modi di ruota' : 'modi di cassa', (x0 + x1) / 2, yb0 - 0.42 * u, COLG[i], 0.92 * u, { align: 'center', bold: true, alone: false });
+    testo(i ? 'i modi di ruota, con lo stesso ingrandimento' : 'i modi di cassa, ingranditi', Le.x + Le.w / 2, L.yL0 - 0.45 * u, COLG[i], 0.85 * u, { align: 'center', italic: true });
+  });
+  // quanto sono lontani i due gruppi: la scritta lunga se fra i due riquadri c'e' posto, altrimenti quella corta
+  { const xa = Xp(M.lenti[0][1]) + 0.7 * u, xb = Xp(M.lenti[1][0]) - 0.7 * u, xm = (xa + xb) / 2;
+    const scritta = [`circa ${volte(M.rapporto)} volte più in alto`, `× ${volte(M.rapporto)}`].find(s => xb - xa > largo(s, 0.92 * u, { bold: true }) + 2 * u);
+    if (scritta) {
+      freccia(xm, ym, xb, ym, COL.inv, 1.4); freccia(xm, ym, xa, ym, COL.inv, 1.4);
+      testo(scritta, xm, ym - 0.5 * u, COL.inv, 0.92 * u, { align: 'center', bold: true });
+    } }
+  anello(Xp(V[S.modo].f), ym, 0.78 * u, '#ffffff', 1.3);
+  for (const q of ORDINE) { const x = Xp(V[q].f); pallino(x, ym, 0.36 * u, COLM.vero); zona(x - 0.8 * u, yb0, x + 0.8 * u, yb1, q); }
+
+  // --- le due lenti: riquadro, righe, graduazioni ---
+  L.lenti.forEach((Le, i) => {
+    const [a, b] = M.lenti[i], passo = passoBello((b - a) / 5), dec = decimali(passo);
+    riquadro(Le.x, L.yL0, Le.w, L.yL1 - L.yL0, 4, `rgba(${TINTA[i]},.045)`, `rgba(${TINTA[i]},.45)`);
+    for (let r = 1; r < 3; r++) linea(Le.x, L.yL0 + r * L.hr, Le.x + Le.w, L.yL0 + r * L.hr, 'rgba(255,255,255,.1)', 1);
+    for (let f = Math.ceil(a / passo - 1e-9) * passo; f <= b + 1e-9; f += passo) {
+      const x = XL(i, f); if (x < Le.x + 0.8 * u || x > Le.x + Le.w - 2.8 * u) continue;
+      linea(x, L.yL0, x, L.yL1, 'rgba(255,255,255,.055)', 1); linea(x, L.yL1, x, L.yL1 + 0.32 * u, 'rgba(255,255,255,.5)', 1.2);
+      testo(f.toFixed(dec), x, L.yL1 + 1.3 * u, '#a3adbd', 0.85 * u, { align: 'center', mono: true, alone: false });
+    }
+    testo('Hz', Le.x + Le.w - 0.3 * u, L.yL1 + 1.3 * u, '#a3adbd', 0.85 * u, { align: 'right', mono: true, alone: false });
+  });
+  // i nomi delle righe
+  [['veicolo completo', '4 gdl: i valori veri', COLM.vero], ['2 gdl di cassa', 'pneumatici rigidi', COLM.due], ['quarter car', 'tutto il veicolo', COLM.qc]].forEach(([nome, sotto, col], r) => {
+    testo(nome, 0.8 * u, yRiga(r) - 0.2 * u, col, 0.98 * u, { bold: true, alone: false }); testo(sotto, 0.8 * u, yRiga(r) + 0.95 * u, COL.muto, 0.82 * u, { alone: false });
+  });
+  // dai valori veri scende una linea: lo scarto di un modello e' la distanza del suo pallino da quella linea
+  const coppie = [['scuot', 'becc'], ['post', 'ant']].map(c => [...c].sort((p, q) => V[p].f - V[q].f));
+  coppie.forEach((c, i) => c.forEach(q => {
+    const x = XL(i, V[q].f), sel = q === S.modo;
+    linea(x, yRiga(0), x, L.yL1, sel ? 'rgba(255,255,255,.8)' : 'rgba(255,255,255,.32)', sel ? 1.4 : 1, [4, 4]);
+  }));
+  // riga 0: il veicolo completo
+  coppie.forEach((c, i) => c.forEach((q, j) => segno(i, 0, V[q].f, COLM.vero, [[CORTI[q]], [`${hz2(V[q].f)} Hz`, '#c3ccdd']], j ? 1 : -1, q)));
+  // riga 1: il 2 gdl di cassa. Ha i due modi di cassa; quelli di ruota no
+  coppie[0].forEach((q, j) => {
+    const d = M.due[q];
+    linea(XL(0, V[q].f), yRiga(1), XL(0, d.f), yRiga(1), COLM.due, 2.6);
+    segno(0, 1, d.f, COLM.due, [[`${hz2(d.f)} Hz`], [perc(d.sc)]], j ? 1 : -1, q);
+  });
+  segno(1, 1, V[coppie[1][0]].f, COL.muto, [[''], ['']], -1, coppie[1][0], { vuoto: true });
+  segno(1, 1, V[coppie[1][1]].f, COL.muto, [['le ruote'], ['non le ha']], 1, coppie[1][1], { vuoto: true });
+  // riga 2: il quarter car. Un modo basso (stima lo scuotimento) e uno alto (fra i due di ruota); il beccheggio no
+  { const b = M.qc.basso, a = M.qc.alto;
+    linea(XL(0, V.scuot.f), yRiga(2), XL(0, b.f), yRiga(2), COLM.qc, 2.6);
+    segno(0, 2, b.f, COLM.qc, [[`${hz2(b.f)} Hz`], [perc(b.sc)]], -1, 'scuot');
+    segno(0, 2, V.becc.f, COL.muto, [['il beccheggio'], ['non ce l’ha']], 1, 'becc', { vuoto: true });
+    segno(1, 2, a.f, COLM.qc, [[`${hz2(a.f)} Hz`], [`fra le due: scarto fino a ${a.entro.toFixed(1)} %`]], 1, S.modo === 'post' ? 'post' : 'ant', { stima: ['post', 'ant'] }); }
+  posaSegni();
+  // il passo attivo: le parti di cui non parla vengono velate (restano dove sono)
+  if (!inEvidenza('panorama')) velo(m.x, 2.1 * u, m.w, yb1 + 1.65 * u - 2.1 * u);
+  ['riga-4', 'riga-2', 'riga-qc'].forEach((nome, r) => { if (!inEvidenza(nome)) velo(m.x, L.yL0 + r * L.hr, m.w, L.hr); });
+}
+
+// --- i tre disegni che si muovono: tutti con la stessa fase, per confrontare le forme ---
+const AMP = 0.075;                                                 // ampiezza del piu' grande spostamento, in frazioni dell'altezza del disegno
+const interno = r => ({ x: r.x + 6, y: r.y + 3.5 * U, w: r.w - 12, h: Math.max(60, r.h - 3.5 * U - 2.65 * U) });
+// il modello non ha il modo scelto: il disegno resta fermo, scurito, e lo dice
+function fermo(r, frase) {
+  const u = U, yc = r.y + 0.52 * r.h, px = Math.min(1.0 * u, 1.0 * u * (r.w - 3.6 * u) / largo(frase, 1.0 * u, { bold: true })), w = largo(frase, px, { bold: true }) + 2.2 * u;
+  velo(r.x + 2, r.y + 3.4 * u, r.w - 4, r.h - 3.9 * u, 0.5);
+  riquadro(r.x + (r.w - w) / 2, yc - 1.5 * u, w, 3.55 * u, 6, 'rgba(13,17,23,.9)', 'rgba(255,255,255,.22)');
+  testo(frase, r.x + r.w / 2, yc, COL.testo, px, { align: 'center', bold: true, alone: false });
+  testo('qui resta fermo', r.x + r.w / 2, yc + 1.4 * u, COL.muto, 0.9 * u, { align: 'center', italic: true, alone: false });
+}
+function disegnaCompleto(r) {
+  const M = modello(), t = M.veri[S.modo], e = Cx.esp(ANIM.th), re = z => Cx.per(z, e)[0], rr = interno(r);
+  testataRiquadro(r, 'Veicolo completo · 4 gdl', 'Veicolo completo', `${NOMI[S.modo]} · ${hz2(t.f)} Hz · ζ = ${t.zeta.toFixed(2)}`, colGruppo(S.modo));
+  disegnaVeicolo(rr, { v: M.v, stato: { zs: re(t.x[0]), th: re(t.x[1]), y1: re(t.x[2]), y2: re(t.x[3]) }, scala: AMP * rr.h });
+  righeRiquadro(r, [t.cassa ? [`spostamento delle ruote: ${pc(t.ruotaSuCassa)} % di quello della cassa`, COL.ruota, false]
+    : [`spostamento della cassa: ${pc(t.cassaSuRuota)} % di quello della ruota`, COL.cassa, false]]);
+}
+function disegnaDue(r) {
+  const M = modello(), d = M.due[S.modo], e = Cx.esp(ANIM.th), re = z => Cx.per(z, e)[0], rr = interno(r);
+  testataRiquadro(r, '2 gdl di cassa · pneumatici rigidi', '2 gdl di cassa', d ? `${NOMI[S.modo]}: ${hz2(d.f)} Hz (${perc(d.sc)})` : 'le ruote non ci sono', d ? COLM.due : COL.muto);
+  disegnaVeicolo(rr, { v: M.v, ruote: false, stato: d ? { zs: re(d.x[0]), th: re(d.x[1]) } : {}, scala: AMP * rr.h });
+  if (!d) fermo(r, 'questo modello non ha le ruote');
+  righeRiquadro(r, [['tiene scuotimento e beccheggio · trascura le ruote', COLM.due, false]]);
+}
+function disegnaQuarter(r) {
+  const M = modello(), q = S.modo === 'scuot' ? M.qc.basso : S.modo === 'becc' ? null : M.qc.alto, u = U;
+  const sotto = !q ? 'il beccheggio non c’è' : q === M.qc.basso ? `modo basso: ${hz2(q.f)} Hz (${perc(q.sc)} sullo scuotimento)` : `modo alto: ${hz2(q.f)} Hz (${perc(S.modo === 'post' ? q.scPost : q.scAnt)})`;
+  // a sinistra delle masse la storia di z e y: due periodi e mezzo per larghezza del riquadro
+  const moto = s => { if (!q) return { h: 0, y: 0, z: 0 }; const e = Cx.esp(ANIM.th + DUEPI * 2.5 * s); return { h: 0, z: 1.6 * Cx.per(q.x[0], e)[0], y: 1.6 * Cx.per(q.x[1], e)[0] }; };
+  disegnaQuarterCar(r, { titolo: 'Quarter car · tutto il veicolo', titoloCorto: 'Quarter car', sotto: '', moto, verso: '', righe: [['', COL.muto, false]] });
+  const px = Math.min(0.98 * u, 0.98 * u * (r.w - 1.6 * u) / largo(sotto, 0.98 * u, { bold: true }));
+  testo(sotto, r.x + 0.8 * u, r.y + 2.95 * u, q ? COLM.qc : COL.muto, px, { bold: true, alone: false });
+  if (!q) fermo(r, 'questo modello non ha il beccheggio');
+  righeRiquadro(r, [['tiene un modo basso e uno alto · trascura il beccheggio', COLM.qc, false]]);
+}
+
+function draw() {
+  impagina();
+  ctx.clearRect(0, 0, CW, CH);
+  ZONE.length = 0;
+  disegnaMappa();
+  disegnaCompleto(LAY.box[0]); disegnaDue(LAY.box[1]); disegnaQuarter(LAY.box[2]);
+  ['anim-4', 'anim-2', 'anim-qc'].forEach((nome, i) => { if (!inEvidenza(nome)) { const b = LAY.box[i]; velo(b.x, b.y, b.w, b.h); } });
+}
+
+// --- un quadro dell'animazione: la fase avanza alla frequenza (smorzata) del modo vero, rallentata se e' alta ---
+function avanza(dt) { const t = modello().veri[S.modo]; ANIM.th = (ANIM.th + DUEPI * fMostrata(t.fd || t.f) * S.rip * dt) % DUEPI; }
+
+// ===================================================================
+//  PAGINA: comandi. I pulsanti del modo, il cassetto, il mouse sulla mappa.
+// ===================================================================
+function collegaComandi() {
+  document.querySelectorAll('#seg-modo button').forEach(b => b.addEventListener('click', () => scegliModo(b.dataset.m)));
+  $('b-pausa').addEventListener('click', alternaPausa);
+  // il cursore va a passi di 0.1: vicino al valore del corso (9.41) si ferma proprio su quello
+  $('pk-slider').addEventListener('input', () => { const v = +$('pk-slider').value; S.pk = Math.abs(v - P_SU_K_CORSO) < 0.06 ? P_SU_K_CORSO : v; sincronizza(); });
+  document.querySelectorAll('#seg-pk button').forEach(b => b.addEventListener('click', () => { S.pk = b.dataset.pk === 'corso' ? P_SU_K_CORSO : +b.dataset.pk; sincronizza(); }));
+  document.querySelectorAll('#seg-rip button').forEach(b => b.addEventListener('click', () => { S.rip = +b.dataset.r; sincronizza(); }));
+  // mouse sulla mappa: toccando un pallino (o la sua scritta) i tre modelli si muovono in quel modo
+  const pos = e => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  canvas.addEventListener('pointermove', e => { canvas.style.cursor = zonaSotto(pos(e)) ? 'pointer' : 'default'; });
+  canvas.addEventListener('click', e => { const z = zonaSotto(pos(e)); if (z) scegliModo(z.modo); });
+}
+
+// <comune:aiuto>
+// ===================================================================
+//  COMUNE: aiuto. Ogni "?" apre la sua scheda (testo nel <template id="aiuto-...">).
+//  La scheda di un grafico si apre sopra l'altro grafico, cosi' quello spiegato resta
+//  scoperto; quella di un pannello sopra i grafici, verso il suo "?". Si sposta
+//  trascinandone la testata, si chiude con Esc o ripremendo il "?". L'elemento
+//  #aiuto-adesso della scheda riceve i numeri del caso corrente (funzione testoAdesso
+//  della pagina). Le formule fra dollari le compone KaTeX, se e' arrivato dalla rete.
+//  La pagina deve dare: GRAFICI_AIUTO (dove sta ogni grafico) e testoAdesso(id).
+// ===================================================================
+function posizionaBottoni() {
+  if (!LAY) return;
+  const ox = canvas.offsetLeft, oy = canvas.offsetTop;
+  for (const b of document.querySelectorAll('.aiuto-b')) {
+    const g = GRAFICI_AIUTO[b.dataset.aiuto](); b.style.left = (ox + g.x + g.w - b.offsetWidth + (g.dx || 0)) + 'px'; b.style.top = (oy + g.y) + 'px';
+  }
+}
+const Aiuto = {
+  aperto: null, spostata: false, bottone: null,
+  apri(id, bottone) {
+    if (this.aperto === id) return this.chiudi();
+    const box = $('aiuto'), corpo = box.querySelector('.corpo'), tpl = $('aiuto-' + id);
+    this.aperto = id; this.spostata = false; this.bottone = bottone || null;
+    box.querySelector('.testa .t').textContent = tpl.dataset.titolo;
+    corpo.replaceChildren(tpl.content.cloneNode(true));
+    const dec = s => s.replace(/&gt;/g, '>').replace(/&lt;/g, '<').replace(/&amp;/g, '&');   // innerHTML riscrive > come &gt;
+    // $$...$$ formula su riga propria, centrata; $...$ formula nel testo
+    const kx = (s, display) => (window.katex ? katex.renderToString(dec(s), { throwOnError: false, displayMode: display }) : `<code>${s}</code>`);
+    corpo.innerHTML = corpo.innerHTML.replace(/\$\$([^$]+)\$\$/g, (m, s) => `<div class="eqc">${kx(s, true)}</div>`).replace(/\$([^$]+)\$/g, (m, s) => kx(s, false));
+    corpo.scrollTop = 0;
+    document.querySelectorAll('.aiuto-b, .aiuto-p').forEach(b => b.classList.toggle('on', b.dataset.aiuto === id));
+    box.classList.add('on');
+    this.adesso();
+    this.posiziona();
+  },
+  chiudi() {
+    this.aperto = null; $('aiuto').classList.remove('on');
+    document.querySelectorAll('.aiuto-b, .aiuto-p').forEach(b => b.classList.remove('on'));
+  },
+  adesso() {
+    const el = document.getElementById('aiuto-adesso');
+    if (el && this.aperto && typeof testoAdesso === 'function') el.innerHTML = testoAdesso(this.aperto);
+  },
+  posiziona() {
+    if (!this.aperto || this.spostata || !LAY) return;
+    const box = $('aiuto'), r = canvas.getBoundingClientRect(), g = GRAFICI_AIUTO[this.aperto];
+    let w, left;
+    if (g) {                                       // scheda di un grafico: sopra l'altro grafico
+      const altro = GRAFICI_AIUTO[g().sopra]();
+      w = Math.min(640, Math.max(400, altro.w + 20), window.innerWidth - 16);
+      left = altro.x > g().x ? r.left + altro.x + altro.w - w : r.left + altro.x;
+    } else {                                       // scheda di un pannello: sopra i grafici, verso il suo "?"
+      w = Math.min(600, window.innerWidth - 16);
+      const bx = this.bottone ? this.bottone.getBoundingClientRect().left : window.innerWidth / 2;
+      left = bx - w / 2;
+    }
+    left = Math.max(8, Math.min(window.innerWidth - w - 8, left));
+    Object.assign(box.style, { width: w + 'px', left: left + 'px', top: (r.top + 6) + 'px', maxHeight: Math.max(220, window.innerHeight - r.top - 16) + 'px' });
+  },
+  init() {
+    document.querySelectorAll('.aiuto-b, .aiuto-p').forEach(b => b.addEventListener('click', e => { e.preventDefault(); this.apri(b.dataset.aiuto, b); }));
+    const box = $('aiuto'), testa = box.querySelector('.testa');
+    box.querySelector('.x').addEventListener('click', () => this.chiudi());
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && this.aperto) this.chiudi(); });
+    let presa = null;
+    testa.addEventListener('pointerdown', e => {
+      if (e.target.closest('button')) return;
+      const rr = box.getBoundingClientRect();
+      presa = { dx: e.clientX - rr.left, dy: e.clientY - rr.top }; testa.setPointerCapture(e.pointerId);
+    });
+    testa.addEventListener('pointermove', e => {
+      if (!presa) return;
+      this.spostata = true;
+      const top = Math.max(0, Math.min(window.innerHeight - 40, e.clientY - presa.dy));
+      Object.assign(box.style, { left: (e.clientX - presa.dx) + 'px', top: top + 'px', maxHeight: (window.innerHeight - top - 10) + 'px' });
+    });
+    const fine = () => { presa = null; };
+    testa.addEventListener('pointerup', fine); testa.addEventListener('pointercancel', fine);
+  },
+};
+// </comune:aiuto>
+
+// ===================================================================
+//  Avvio
+// ===================================================================
+avviaFilo();
+</script>
+</body>
+</html>
