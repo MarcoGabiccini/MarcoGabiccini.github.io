@@ -186,10 +186,33 @@ table.tab tr.sep td { border-bottom: none; padding-top: 6px; color: #aab; font-s
 #comando .seg { margin: 0; flex: 0 0 auto; }
 #comando .seg button { padding: 4px 9px; }
 #comando .aiuto-p, #frase .aiuto-p, #filo .aiuto-p { float: none; margin: 0; flex: 0 0 auto; }
+/* i tasti dell'animazione (li crea filo.js): avvia, pausa e, dove serve, ricomincia. E' acceso quello che dice lo stato */
+.trasporto { flex: 0 0 auto; display: inline-flex; border: 1px solid #4a5a80; border-radius: 6px; overflow: hidden; }
+.trasporto:empty { display: none; }
+.trasporto button { width: 2.25rem; height: 1.72rem; padding: 0; display: flex; align-items: center; justify-content: center;
+  border: none; border-right: 1px solid #4a5a80; background: #1d2d52; color: #c9d2e4; cursor: pointer; transition: background .15s; }
+.trasporto button:last-child { border-right: none; }
+.trasporto button:hover { background: #2a3d6b; color: #fff; }
+.trasporto button.on { background: var(--hl); color: #fff; }
+.trasporto svg { width: .92rem; height: .92rem; fill: currentColor; display: block; }
+
+/* --- il separatore fra la figura e il filo (lo crea filo.js): si trascina per stringere o allargare la colonna
+       dei passi; le doppie frecce in cima, o un doppio clic, la chiudono e la riaprono --- */
+#filo-sep { flex: 0 0 15px; position: relative; display: flex; flex-direction: column; align-items: stretch; background: var(--accent);
+  cursor: col-resize; touch-action: none; user-select: none; transition: background .15s; }
+#filo-sep:hover, #filo-sep.attivo { background: #1c4f8f; }
+#filo-sep::after { content: '\22EE'; position: absolute; top: 50%; left: 0; right: 0; transform: translateY(-50%); text-align: center;
+  color: #8fa0c0; font-size: 13px; pointer-events: none; }
+#b-filo { flex: 0 0 auto; height: 2.5rem; margin-top: 5px; padding: 0; border: none; border-radius: 0 0 4px 4px; background: var(--hl);
+  color: #fff; cursor: pointer; display: flex; align-items: center; justify-content: center; opacity: .9; }
+#b-filo:hover { opacity: 1; filter: brightness(1.15); }
+#b-filo svg { width: 11px; height: 11px; display: block; transition: transform .15s; }
+#filo-sep.chiuso #b-filo svg { transform: scaleX(-1); }
 
 /* --- il filo: i passi numerati --- */
-#filo { flex: 0 0 clamp(17.5rem, 28vw, 27rem); min-height: 0; overflow-y: auto; background: var(--panel);
-  border-left: 2px solid var(--accent); padding: 8px 10px 10px; display: flex; flex-direction: column; gap: 7px; }
+#filo { flex: 0 0 clamp(17.5rem, 28vw, 27rem); min-width: 0; min-height: 0; overflow-y: auto; background: var(--panel);
+  padding: 8px 10px 10px; display: flex; flex-direction: column; gap: 7px; }
+#filo.chiuso { display: none; }
 #filo .capo { display: flex; align-items: center; gap: 8px; font-size: .7em; font-weight: 700; text-transform: uppercase;
   letter-spacing: 1px; color: #aab; }
 #filo .capo span { flex: 1; }
@@ -229,7 +252,16 @@ table.tab tr.sep td { border-bottom: none; padding-top: 6px; color: #aab; font-s
 .passo i, #mostra i, #frase i, #comando i, #libera i { font-family: Cambria, Georgia, 'Times New Roman', serif; font-style: italic;
   font-size: 1.07em; padding: 0 .07em 0 .03em; }
 .passo i sub, #mostra i sub, #frase i sub, #libera i sub { font-size: .7em; }
-@media (max-width: 900px) { #centro { flex-direction: column; } #filo { flex: 0 0 34vh; border-left: none; border-top: 2px solid var(--accent); } }
+/* finestra stretta: il filo va sotto la figura; il separatore diventa una barra orizzontale, che chiude e riapre soltanto */
+@media (max-width: 900px) {
+  #centro { flex-direction: column; }
+  #filo { flex: 0 0 34vh; }
+  #filo-sep { flex: 0 0 15px; flex-direction: row; justify-content: center; cursor: default; }
+  #filo-sep::after { display: none; }
+  #b-filo { height: auto; width: 3.2rem; margin: 0; border-radius: 0; }
+  #b-filo svg { transform: rotate(90deg); }
+  #filo-sep.chiuso #b-filo svg { transform: rotate(-90deg); }
+}
 /* </comune:forma> */
 
 /* ===================================================================
@@ -244,6 +276,10 @@ table.tab tr.sep td { border-bottom: none; padding-top: 6px; color: #aab; font-s
 #comando .riga .lab { min-width: 1.5em; font-weight: 700; font-size: 1.08em; color: var(--r-scelta); }
 #comando .riga .val { min-width: 4.6em; color: var(--r-scelta); }
 #comando .riga input[type=range] { accent-color: var(--r-scelta); }
+/* l'interruttore del riquadro in basso a destra (nel tempo | in frequenza): sta sulla tela, nella testata del riquadro,
+   accanto al suo "?" (lo mette al suo posto posizionaVista) */
+#seg-vista { position: absolute; z-index: 5; margin: 0; height: 1.4rem; border-radius: 4px; }
+#seg-vista button { flex: 0 0 auto; padding: 0 .6rem; font-size: .72rem; line-height: 1; }
 </style>
 </head>
 <body>
@@ -266,6 +302,11 @@ table.tab tr.sep td { border-bottom: none; padding-top: 6px; color: #aab; font-s
       <button class="aiuto-b" data-aiuto="mappa" title="come si legge la mappa del progetto">?</button>
       <button class="aiuto-b" data-aiuto="veicolo" title="che cosa si vede in questo disegno">?</button>
       <button class="aiuto-b" data-aiuto="tempo" title="che cosa si vede in questo grafico">?</button>
+      <button class="aiuto-b" data-aiuto="freq" title="che cosa si vede in questo grafico">?</button>
+      <div class="seg" id="seg-vista">
+        <button data-v="tempo" title="la cassa lasciata andare: lo spostamento nel tempo">nel tempo</button>
+        <button data-v="freq" title="lo scuotimento, un sistema a un grado di libertà: la risposta in frequenza al variare dello smorzamento">in frequenza</button>
+      </div>
     </div>
     <div id="comando">
       <span class="nome">le tre scelte</span>
@@ -287,7 +328,7 @@ table.tab tr.sep td { border-bottom: none; padding-top: 6px; color: #aab; font-s
       </div>
       </div>
       <button class="btn" id="b-ricorso" title="rimette le tre scelte del veicolo del corso">scelte del corso</button>
-      <button class="btn" id="b-pausa" title="ferma o riavvia il moto (barra spaziatrice)">pausa</button>
+      <span class="trasporto" id="trasporto"></span>
       <button class="aiuto-p" data-aiuto="scelte" title="che cosa fanno questi comandi">?</button>
     </div>
   </div>
@@ -369,6 +410,32 @@ table.tab tr.sep td { border-bottom: none; padding-top: 6px; color: #aab; font-s
 <li>muovendo $f_1$ la cassa oscilla più o meno in fretta;</li>
 <li>muovendo $\bar\zeta$ si ferma più o meno in fretta.</li>
 </ul>
+</template>
+
+<template id="aiuto-freq" data-titolo="Lo scuotimento in frequenza: un sistema a un grado di libertà">
+<h4><span class="n">1</span>Perché un grado di libertà</h4>
+<p>Con lo smorzamento proporzionale i due modi del veicolo sono separati. Lo scuotimento, da solo, è un oscillatore a <b>un grado di libertà</b> mosso dalla strada: la sua pulsazione è $\omega_1$ e il suo fattore di smorzamento è proprio $\bar\zeta$, la scelta del passo 3. Ha la stessa forma del modello a un grado di libertà visto con il comfort (pneumatici rigidi: la strada entra dalle molle e dagli ammortizzatori), e per questo vale lo stesso criterio.</p>
+<h4><span class="n">2</span>Che cosa si vede</h4>
+<p>In ascissa la frequenza della strada, in hertz; in ordinata l'accelerazione dello scuotimento per unità di ampiezza della strada, cioè l'indicatore del comfort. Con $r = \Omega/\omega_1$:</p>
+$$\Omega^2\,\sqrt{\frac{1 + (2\bar\zeta r)^2}{(1 - r^2)^2 + (2\bar\zeta r)^2}}$$
+<p>Le curve: <b style="color:#00b4d8">$\zeta = 0$</b> (risonanza in $f_1 = \omega_1/2\pi$), <b style="color:#c9ced8">$\zeta = \infty$</b> (la cassa segue la strada), <b style="color:#e94560">$\zeta = 0.354$</b> e, in bianco, quella dello $\bar\zeta$ scelto. La <b class="rs">fascia arancio</b> sta fra le curve di 0.35 e di 0.40: è la fascia in cui il passo 3 sceglie $\bar\zeta$.</p>
+<h4><span class="n">3</span>Il punto $A$ e la scelta di $\bar\zeta$</h4>
+<p>In $f_A = \sqrt2\,f_1$ tutte le curve passano per lo stesso punto $A$, a livello $2\,\omega_1^2$ (la linea tratteggiata): lo smorzamento non lo sposta. Intorno ad $A$ si decide:</p>
+<ul>
+<li>con $\bar\zeta = 1/(2\sqrt2) = 0.354$ la tangente in $A$ è orizzontale: è il criterio del comfort, il più piccolo smorzamento che non lascia alla gobba di cassa superare il livello di $A$;</li>
+<li>con <b>meno</b> smorzamento, prima di $A$ c'è una gobba più alta di $A$ (il cerchietto bianco ne segna la cima);</li>
+<li>con <b>più</b> smorzamento la gobba non c'è, ma dopo $A$ la curva si alza: con la frequenza del corso, a 4 Hz, 0.40 dà un'accelerazione il 10% più alta di 0.354.</li>
+</ul>
+<p>Un po' più di 0.354 lo chiede la <b>tenuta di strada</b>, per la gobba di ruota: qui non si vede, perché questo modello ha i pneumatici rigidi. Qui si vede il prezzo che si paga sul comfort, ed è per questo che la fascia si ferma a 0.40.</p>
+<h4><span class="n">4</span>Che cosa fanno le tre scelte</h4>
+<ul>
+<li>$\bar\zeta$ cambia la forma della curva bianca, e nient'altro;</li>
+<li>$f_1$ sposta tutto il diagramma: con una frequenza più alta (molle più rigide) $A$ va a destra e sale, come $f_1^2$. Gli assi restano fermi apposta;</li>
+<li>$s$ non cambia quasi niente: il nodo non sposta (quasi) le frequenze.</li>
+</ul>
+<p>La tacca $f_1$ è la frequenza vera dello scuotimento, $\omega_1/2\pi$: sta l'1% sotto quella chiesta con il cursore, che è la frequenza della cassa sulle molle, $\sqrt{(k_1+k_2)/m_s}/2\pi$.</p>
+<h4><span class="n">5</span>Con il mouse</h4>
+<p>Muovendo il puntatore si leggono frequenza e accelerazioni. Rotella: ingrandisce attorno al puntatore. Trascinare: sposta la vista. Doppio clic: vista intera.</p>
 </template>
 
 <template id="aiuto-tempo" data-titolo="La cassa lasciata andare: lo spostamento nel tempo">
@@ -1106,6 +1173,30 @@ function rilascio(P) {
   return { w: sim.w, t: sim.t, ant, post, tMin: ant[im][0] + dx * RIL_DT, zMin: b - 0.25 * (a - c) * dx,
     postMax: post.reduce((m, p) => Math.max(m, Math.abs(p[1])), 0) };
 }
+// Lo scuotimento da solo. Con lo smorzamento proporzionale i due modi sono separati, e ciascuno e' un
+// oscillatore a UN grado di libertà mosso dalla strada: pulsazione om, fattore zeta. Per lo scuotimento
+// om = omega_1 e zeta = la scelta del passo 3. r = Om/om.
+//   trasm:  ampiezza della cassa per unita' di ampiezza della strada, |1 + 2 i zeta r| / |1 - r^2 + 2 i zeta r|
+//   accel:  la stessa in accelerazione, Om^2 trasm [1/s^2] (l'indicatore del comfort delle slide), alla frequenza f [Hz]
+// In r = radice di 2 la trasmissibilita' vale 1 con qualunque zeta: e' il punto A, a livello 2 om^2. La
+// pendenza della curva in A e' (livello / f_A) (2 - 4/(1 + 8 zeta^2)): nulla con zeta = 1/(2 radice di 2).
+const ZETA_A = 1 / (2 * Math.SQRT2);                                // 0.354: la tangente in A e' orizzontale
+const UnGdl = {
+  trasm(r, zeta) { if (zeta === Infinity) return 1; const a = 2 * zeta * r; return Math.sqrt((1 + a * a) / ((1 - r * r) ** 2 + a * a)); },
+  accel(f, om, zeta) { const Om = DUEPI * f; return Om * Om * this.trasm(Om / om, zeta); },
+  fA: om => Math.SQRT2 * om / DUEPI,
+  livA: om => 2 * om * om,
+  pendA(om, zeta) { return this.livA(om) / this.fA(om) * (2 - 4 / (1 + 8 * zeta * zeta)); },
+  // la gobba di cassa: il massimo della curva prima di A, se supera il livello di A (se no: null)
+  gobba(om, zeta) {
+    if (!(zeta < ZETA_A - 1e-6)) return null;
+    const fA = this.fA(om), y = f => this.accel(f, om, zeta), N = 400;
+    let im = 1; for (let i = 1; i < N; i++) if (y(fA * i / N) > y(fA * im / N)) im = i;
+    // affinato con una parabola sui tre campioni vicini
+    const h = fA / N, f0 = fA * im / N, a = y(f0 - h), b = y(f0), c = y(f0 + h), dx = 0.5 * (a - c) / (a - 2 * b + c);
+    return { f: f0 + dx * h, v: b - 0.25 * (a - c) * dx };
+  },
+};
 
 (function autoverifica() {
   verificaNocciolo();
@@ -1167,6 +1258,30 @@ function rilascio(P) {
     const lento = rilascio(progetta({ ...SCELTE0, zeta: 0.15 })), svelto = rilascio(progetta({ ...SCELTE0, f1: 1.8 }));
     T('zeta = 0.15: primo rimbalzo [mm]', lento.zMin, -6.157, 0.005); T('f1 = 1.8: istante del primo rimbalzo [s]', svelto.tMin, 0.298, 0.002);
     T('f1 non cambia la profondita\' del rimbalzo', svelto.zMin, r.zMin, 1e-3); }
+  // lo scuotimento in frequenza: un oscillatore a 1 gdl (riferimenti calcolati a parte con numpy)
+  { const om = P.om1, z = SCELTE0.zeta, { a1, a2 } = DATI;
+    T('1 gdl: frequenza di A [Hz]', UnGdl.fA(om), 1.7177, 5e-5); T('1 gdl: livello di A [1/s^2]', UnGdl.livA(om), 116.48, 5e-3);
+    for (const zz of [0, 0.15, ZETA_A, 0.55, 5, Infinity]) T(`    A non dipende da zeta (${zz})`, UnGdl.accel(UnGdl.fA(om), om, zz), UnGdl.livA(om), 1e-9);
+    T('1 gdl: zeta della tangente orizzontale in A', ZETA_A, 0.3536, 5e-5); T('    pendenza in A con quello zeta', UnGdl.pendA(om, ZETA_A), 0, 1e-9);
+    { const fA = UnGdl.fA(om), d = 1e-4 * fA, num = zz => (UnGdl.accel(fA + d, om, zz) - UnGdl.accel(fA - d, om, zz)) / (2 * d);
+      for (const zz of [0.15, 0.30, z, 0.40, 0.55]) T(`    la formula della pendenza in A (zeta = ${zz.toFixed(3)})`, UnGdl.pendA(om, zz), num(zz), 1e-3);
+      T('1 gdl: pendenza in A con zeta = 0.40 [(1/s^2)/Hz]', UnGdl.pendA(om, 0.40), 16.656, 2e-3); T('    e con zeta = 0.15', UnGdl.pendA(om, 0.15), -94.248, 2e-3); }
+    { const g = UnGdl.gobba(om, 0.15); T('1 gdl: gobba con zeta = 0.15 [1/s^2]', g.v, 205.42, 0.02); T('    alla frequenza [Hz]', g.f, 1.2455, 5e-4); }
+    { const g = UnGdl.gobba(om, 0.30); T('1 gdl: gobba con zeta = 0.30 [1/s^2]', g.v, 122.88, 0.02); T('    alla frequenza [Hz]', g.f, 1.4047, 2e-3); }
+    T('1 gdl: nessuna gobba con le scelte del corso', UnGdl.gobba(om, z) === null ? 1 : 0, 1, 0); T('    ne\' con zeta = 0.40', UnGdl.gobba(om, 0.40) === null ? 1 : 0, 1, 0);
+    T('1 gdl: a 4 Hz con zeta = 0.354 [1/s^2]', UnGdl.accel(4, om, ZETA_A), 158.23, 5e-3); T('    con zeta = 0.40', UnGdl.accel(4, om, 0.40), 174.65, 5e-3);
+    T('    con zeta = 0.40 il 10 % in piu\'', 100 * (UnGdl.accel(4, om, 0.40) / UnGdl.accel(4, om, ZETA_A) - 1), 10.4, 0.05);
+    T('1 gdl: livello di A con f1 = 0.9 Hz', UnGdl.livA(progetta({ ...SCELTE0, f1: 0.9 }).om1), 62.60, 5e-3);
+    T('    e con f1 = 1.8 Hz', UnGdl.livA(progetta({ ...SCELTE0, f1: 1.8 }).om1), 250.41, 5e-3);
+    // e' davvero lo scuotimento del veicolo a 2 gdl: con una strada che sotto i due assali ha le altezze del modo
+    // (la cassa che la segue ruota attorno a P1), la cassa resta sul modo e la sua ampiezza e' quella dell'oscillatore
+    const sis = V2.sistema(P.v, P.c1, P.c2), fi = [-P.dd1, 1], h = [fi[0] + a1 * fi[1], fi[0] - a2 * fi[1]];
+    for (const f of [0.6, 1.2, 1.72, 3.5]) {
+      const Om = DUEPI * f, F = [[P.k1 * h[0], Om * P.c1 * h[0]], [P.k2 * h[1], Om * P.c2 * h[1]]];       // forze delle sospensioni: (k + i Om c) h
+      const x = Lin.risolvi(Lin.dinamica(sis, [0, Om]), [Cx.som(F[0], F[1]), Cx.som(Cx.scala(F[0], a1), Cx.scala(F[1], -a2))]);
+      T(`2 gdl, strada a forma di scuotimento, ${f} Hz: e' l'oscillatore a 1 gdl`, Cx.mod(x[1]), UnGdl.trasm(Om / om, z), 1e-9);
+      T('    e la cassa resta sul modo', Cx.div(x[0], x[1])[0], -P.dd1, 1e-9);
+    } }
   Verifica.chiudi('ride_progetto');
 })();
 </script>
@@ -1282,12 +1397,13 @@ const decimali = passo => Math.max(0, -Math.floor(Math.log10(passo) + 1e-9));
 //    auto          funzione () -> { vx, vy }: la vista automatica (segue il modello)
 //    lockX, lockY  campo bloccato: la vista automatica non lo tocca piu'
 //    limX, limY    [min, max] oltre cui non si puo' andare con il mouse
-//    titolo, titoloCorto   testata in grassetto (stringa o funzione)
+//    titolo, titoloCorto   testata in grassetto (stringa o funzione); titoloCorto anche un elenco, dal piu' lungo al piu' corto
 //    sotto         seconda riga della testata: funzione () -> [[testo, colore, grassetto], ...]
 //    titoloX, titoloY, titoloYcorto   titoli degli assi (stringhe o funzioni)
 //    unitaY        unita' scritta in coda al riquadro di lettura
 //    fmtX, fmtY    funzioni valore -> testo per il riquadro di lettura
 //    fisso         true: niente ingrandimento ne' spostamento
+//    postoComandi  pixel da lasciare liberi a destra del titolo, oltre al "?" (per un comando messo nella testata)
 //  Una curva: { fun: x -> y  oppure  pts: [[x, y], ...] (x crescente), col, lw, dash,
 //               nome, poli: [x, ...] (dove la curva va all'infinito), corrente, etichetta: { x, dy, align } }
 // ===================================================================
@@ -1344,7 +1460,8 @@ const Grafico = {
     const u = U, { X0, Y0, W, H } = g, X1 = X0 + W, YB = Y0 + H, griglia = 'rgba(255,255,255,.075)', fine = 'rgba(255,255,255,.035)';
     g.riservati = [];
     // --- testata: titolo a sinistra (resta libero a destra il posto del "?"), poi la riga delle letture ---
-    const riservato = 2.6 * u, tit = [this._t(g.titolo), this._t(g.titoloCorto)].filter(Boolean);
+    // (titoloCorto puo' essere un elenco, dal piu' lungo al piu' corto: si prende il primo che ci sta)
+    const riservato = 2.6 * u + (g.postoComandi || 0), tit = [g.titolo].concat(g.titoloCorto).map(t => this._t(t)).filter(Boolean);
     const t1 = tit.find(t => largo(t, 1.08 * u, { bold: true }) <= W - riservato) || tit[tit.length - 1] || '';
     if (t1) testo(t1, X0, g.by + 1.35 * u, COL.testo, 1.08 * u, { bold: true, alone: false });
     if (g.sotto) {
@@ -1770,19 +1887,44 @@ function disegnaQuarterCar(r, o) {
 //   o.ventagli = [{ d, col, amp }]         la cassa ruotata attorno al nodo d: rette a +-amp e +-amp/2 [rad]
 //   o.nomi = false   senza scritte;  o.ammortizzatori = false: solo le molle
 //   o.alfa           opacita' del veicolo (per sovrapporne due)
-//  Restituisce { X(xi), Yz(xi, z), yG, yS, scala, ppm } per le aggiunte della pagina
+//   o.alto, o.allinea   dove sta il veicolo nel riquadro: vedi geometriaVeicolo()
+//  La cassa e' un corpo rigido: quando beccheggia e' un rettangolo che ruota, non un parallelogramma.
+//  Restituisce la geometria di geometriaVeicolo() piu' { Yz(xi, z), fi, scala } per le aggiunte della pagina
 // -------------------------------------------------------------------
+// La geometria del veicolo nel riquadro r, senza disegnare: le pagine la usano per scegliere l'ampiezza del
+// moto (in frazioni di Lsp, la lunghezza delle sospensioni a riposo) e per aggiungere quote e ventagli.
+//   Il veicolo e' basso e largo: sospensioni e pneumatici sono lunghi una frazione del passo, non dell'altezza
+//   del riquadro (in un riquadro alto il veicolo verrebbe stretto e lungo). In un riquadro basso si accorciano.
+//   Sopra la cassa resta libero il posto per il suo moto (o.corsa, in frazioni di Lsp: le pagine danno al moto
+//   un'ampiezza non piu' grande). Nello spazio che resta il veicolo sta a o.alto (0 = in cima, 1 = in fondo; se manca, a meta').
+//   o.allinea (con ruote: false): la cassa sta alla quota che avrebbe con le ruote, per affiancare i due disegni.
+function geometriaVeicolo(r, o) {
+  const u = U, v = o.v, ruote = o.ruote !== false, sotto = ruote || !!o.allinea;
+  const xiMin = o.xiMin === undefined ? -v.a2 - 1.0 : o.xiMin, xiMax = o.xiMax === undefined ? v.a1 + 1.0 : o.xiMax;
+  const ppm = r.w / (xiMax - xiMin), X = xi => r.x + (xi - xiMin) * ppm, passo = (v.a1 + v.a2) * ppm;
+  const hb = Math.min(0.075 * r.h, 0.16 * ppm), hw = Math.min(0.042 * r.h, 0.05 * passo), hT = 2.1 * u;   // hT: la striscia di terreno
+  // sopra la cassa resta il posto per il suo moto: o.corsa, in frazioni di Lsp (se manca 0.3; 0 se la pagina ci pensa da se')
+  const corsa = o.corsa === undefined ? 0.3 : o.corsa;
+  const disp = r.h - 2 * hb - (sotto ? 2 * hw : 0) - hT - 0.8 * u;        // quello che resta per sospensioni, pneumatici e moto
+  const k = limita(disp / ((0.42 * (1 + corsa) + (sotto ? 0.22 : 0)) * passo), 0.25, 1), Lsp = 0.42 * passo * k, Lpn = sotto ? 0.22 * passo * k : 0;
+  const su = corsa * Lsp, tot = su + 2 * hb + Lsp + (sotto ? 2 * hw + Lpn : 0), libero = Math.max(0, r.h - tot - hT);
+  const yG = r.y + su + libero * (o.alto === undefined ? 0.5 : o.alto) + hb;   // l'asse della cassa a riposo
+  const ySom = yG + hb + Lsp, yW = ySom + hw, yS = ruote ? ySom + 2 * hw + Lpn : ySom;   // sommita' delle ruote, loro centro, strada
+  return { X, ppm, passo, hb, hw, hT, Lsp, Lpn, libero, yG, yW, yS, xiMin, xiMax };
+}
 function disegnaVeicolo(r, o) {
   const u = U, v = o.v, st = Object.assign({ zs: 0, th: 0, y1: 0, y2: 0, h1: 0, h2: 0 }, o.stato || {}), ferro = '#b9c4d6';
   const ruote = o.ruote !== false, amm = o.ammortizzatori !== false, sc = o.scala || 0;
-  const xiMin = o.xiMin === undefined ? -v.a2 - 1.0 : o.xiMin, xiMax = o.xiMax === undefined ? v.a1 + 1.0 : o.xiMax;
-  const ppm = r.w / (xiMax - xiMin), X = xi => r.x + (xi - xiMin) * ppm;
-  // quote, in frazioni dell'altezza del riquadro
-  const yG = r.y + 0.25 * r.h, hb = Math.min(0.075 * r.h, 0.16 * ppm), yW = r.y + 0.66 * r.h, hw = 0.042 * r.h, yS = r.y + (ruote ? 0.90 : 0.66) * r.h;
+  const geo = geometriaVeicolo(r, o), { X, ppm, hb, hw, hT, Lsp, yG, yW, yS, xiMin, xiMax } = geo;
   const z = xi => st.zs + xi * st.th, Yz = (xi, zz) => yG - sc * (zz === undefined ? z(xi) : zz);
+  // la cassa e' un rettangolo che ruota (non un parallelogramma con i lati corti verticali): fi e' l'angolo
+  // sullo schermo, esagerato come gli spostamenti; l'asse passa per (X(xi), Yz(xi)) a ogni xi
+  const fi = Math.atan2(-sc * st.th, ppm), cf = Math.cos(fi), sf = Math.sin(fi);
   const strada = o.strada || (() => 0), assali = [[v.a1, st.y1, st.h1, '1'], [-v.a2, st.y2, st.h2, '2']];
   const lar = Math.min(0.46 * ppm, 0.11 * r.w), pe = limita(0.03 * r.h + 0.45 * u, 0.78 * u, 1.0 * u);
-  ctx.save(); ctx.beginPath(); ctx.rect(r.x, r.y, r.w, r.h); ctx.clip();
+  // il disegno non esce dal riquadro; o.sopra: quanto puo' salire oltre il bordo alto (il posto che la pagina tiene
+  // sopra il veicolo per le sue quote: la cassa, ruotando, ci puo' entrare)
+  ctx.save(); ctx.beginPath(); ctx.rect(r.x, r.y - (o.sopra || 0), r.w, r.h + (o.sopra || 0)); ctx.clip();
   // --- asse della cassa a riposo, con G_s e le tacche degli assali ---
   ctx.globalAlpha = 0.5; linea(r.x + 4, yG, r.x + r.w - 4, yG, COL.muto, 1, [4, 5]); ctx.globalAlpha = 1;
   for (const xi of [v.a1, -v.a2]) linea(X(xi), yG - 0.35 * u, X(xi), yG + 0.35 * u, COL.muto, 1.2);
@@ -1795,12 +1937,15 @@ function disegnaVeicolo(r, o) {
   ctx.beginPath();
   for (let x = r.x; x <= r.x + r.w; x += 2) { const y = yS - sc * strada(xiMin + (x - r.x) / ppm); if (x === r.x) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
   ctx.strokeStyle = COL.strada; ctx.lineWidth = 2.2; ctx.stroke();
-  ctx.lineTo(r.x + r.w, r.y + r.h); ctx.lineTo(r.x, r.y + r.h); ctx.closePath(); ctx.fillStyle = 'rgba(143,163,192,.13)'; ctx.fill();
+  // il terreno: una striscia sotto la strada, che sfuma (non una lastra fino in fondo al riquadro)
+  { const sf = ctx.createLinearGradient(0, yS, 0, yS + hT); sf.addColorStop(0, 'rgba(143,163,192,.2)'); sf.addColorStop(1, 'rgba(143,163,192,0)');
+    ctx.lineTo(r.x + r.w, yS + hT); ctx.lineTo(r.x, yS + hT); ctx.closePath(); ctx.fillStyle = sf; ctx.fill(); }
   ctx.globalAlpha = o.alfa === undefined ? 1 : o.alfa;
   // --- assali: sospensione (molla e ammortizzatore), massa non sospesa, pneumatico ---
   for (const [xi, yy, hh] of assali) {
-    const x = X(xi), ySopra = Yz(xi) + hb, yRuota = yW - sc * yy, yTerra = yS - sc * hh, ySotto = ruote ? yRuota - hw : yTerra;
-    const Lr = (ruote ? yW - hw : yS) - (yG + hb);
+    // la sospensione resta verticale sul suo assale e arriva al bordo inferiore della cassa ruotata
+    const x = X(xi), ySopra = Yz(xi) + hb / cf, yRuota = yW - sc * yy, yTerra = yS - sc * hh, ySotto = ruote ? yRuota - hw : yTerra;
+    const Lr = Lsp;
     if (amm) { molla(x - 0.24 * lar, ySopra, ySotto, 0.3 * lar, 4, ferro, 1.6); ammortizzatore(x + 0.24 * lar, ySopra, ySotto, Lr, 0.24 * lar, ferro, 1.6); }
     else molla(x, ySopra, ySotto, 0.3 * lar, 4, ferro, 1.6);
     if (ruote) {
@@ -1809,9 +1954,11 @@ function disegnaVeicolo(r, o) {
     }
     pallino(x, yTerra, 0.24 * u, COL.strada);
   }
-  // --- cassa: una trave fra i due sbalzi, traslata e ruotata (rotazione esagerata come gli spostamenti) ---
-  const xa = -v.a2 - 0.55, xb = v.a1 + 0.55;
-  ctx.beginPath(); ctx.moveTo(X(xa), Yz(xa) - hb); ctx.lineTo(X(xb), Yz(xb) - hb); ctx.lineTo(X(xb), Yz(xb) + hb); ctx.lineTo(X(xa), Yz(xa) + hb); ctx.closePath();
+  // --- cassa: una trave rigida fra i due sbalzi, traslata e ruotata attorno a G_s (rotazione esagerata come
+  //     gli spostamenti). s: ascissa lungo l'asse della cassa [m]; n: distanza dall'asse [pixel] ---
+  const xa = -v.a2 - 0.55, xb = v.a1 + 0.55, gx = X(0), gy = Yz(0);
+  const vertice = (s, n) => [gx + s * ppm * cf - n * sf, gy + s * ppm * sf + n * cf];
+  ctx.beginPath(); ctx.moveTo(...vertice(xa, -hb)); ctx.lineTo(...vertice(xb, -hb)); ctx.lineTo(...vertice(xb, hb)); ctx.lineTo(...vertice(xa, hb)); ctx.closePath();
   ctx.fillStyle = 'rgba(6,214,160,.17)'; ctx.fill(); ctx.strokeStyle = COL.cassa; ctx.lineWidth = 1.6; ctx.lineJoin = 'round'; ctx.stroke();
   if (o.asse) linea(r.x, Yz(xiMin), r.x + r.w, Yz(xiMax), o.asseCol || COL.cassa, 1.2);
   ctx.globalAlpha = 1;
@@ -1832,11 +1979,11 @@ function disegnaVeicolo(r, o) {
       testo(`k_{${i}}`, x - 0.24 * lar - 0.22 * lar - 0.25 * pe, ym, ferro, pe, { align: 'right', italic: true });
       if (amm) testo(`c_{${i}}`, x + 0.24 * lar + 0.18 * lar + 0.25 * pe, ym, ferro, pe, { italic: true });
       if (ruote) testo(`p_{${i}}`, x + 0.2 * lar + 0.3 * pe, (yW - sc * yy + hw + yS - sc * hh) / 2 + 0.3 * pe, ferro, pe, { italic: true });
-      testo(i === '1' ? 'ant.' : 'post.', x, r.y + r.h - 0.35 * u, COL.muto, 0.8 * u, { align: 'center', italic: true });
+      testo(i === '1' ? 'ant.' : 'post.', x, yS + 1.4 * u, COL.muto, 0.8 * u, { align: 'center', italic: true });
     }
   }
   ctx.restore();
-  return { X, Yz, yG, yS, yW, hb, hw, scala: sc, ppm, xiMin, xiMax };
+  return Object.assign(geo, { Yz, fi, scala: sc });
 }
 
 // al rallentatore sopra 1 Hz: la frequenza con cui un moto a f Hz viene mostrato sullo schermo
@@ -1851,6 +1998,7 @@ const CORSO = { s: SCELTE0.s, f1: SCELTE0.f1, zeta: SCELTE0.zeta, moto: 'rilasci
 const S = {
   ...CORSO,                                      // le tre scelte; moto: rilascio | modo1 | modo2; rip: velocita' dell'animazione
   mossa: 's',                                    // l'ultima scelta toccata (s | f1 | zeta | null): dice da quale passo si riparte
+  vista: 'tempo',                                // che cosa mostra il riquadro in basso a destra: tempo (la cassa lasciata andare) | freq (lo scuotimento in frequenza)
   passo: 1,                                      // il passo attivo del filo; 0 = tutto in evidenza
   libera: false,                                 // il cassetto "esplora liberamente" e' aperto
   pausa: false,
@@ -1885,22 +2033,40 @@ const kN = x => (x / 1000).toFixed(1);
 const ZB = '<span class="sopra">ζ</span>';      // zeta soprassegnato, nei testi HTML
 function muovi(quale, valore) { S[quale] = valore; S.mossa = quale; LAMPO.t0 = performance.now(); LAMPO.tutto = false; ANIM.t = -0.35; sincronizza(); }
 function scelteDelCorso() { S.s = CORSO.s; S.f1 = CORSO.f1; S.zeta = CORSO.zeta; LAMPO.t0 = performance.now(); LAMPO.tutto = true; ANIM.t = -0.35; }
-function valoriDelCorso() { Object.assign(S, CORSO); scelteDelCorso(); Grafico.vistaAuto(G.tempo, true); }
+function valoriDelCorso() { Object.assign(S, CORSO); scelteDelCorso(); vistaAuto(true); }
 // entrando in un passo: la barra "se cambia..." e' quella della scelta di cui il passo parla
 function preparaPasso(n) { S.mossa = ['s', 'f1', 'zeta', null][n - 1]; }
+// il tasto "ricomincia" dell'animazione: la cassa torna su, tenuta, e viene lasciata andare di nuovo
+function daCapo() { ANIM.t = -0.35; ANIM.fase = 0; }
 
 // ===================================================================
-//  PAGINA: il diagramma della figura. Lo spostamento della cassa nel tempo
-//  dopo il rilascio; la mappa e il veicolo sono disegnati a mano.
+//  PAGINA: i due diagrammi del riquadro in basso a destra (se ne vede uno,
+//  lo sceglie l'interruttore S.vista). Nel tempo: lo spostamento della cassa
+//  dopo il rilascio. In frequenza: lo scuotimento, che da solo e' un
+//  oscillatore a un grado di liberta' mosso dalla strada; la sua
+//  accelerazione per unita' di ampiezza della strada, al variare di zeta.
+//  La mappa e il veicolo sono disegnati a mano.
 // ===================================================================
+// che cosa fa la curva dello zeta scelto attorno ad A: sotto ZETA_A c'e' una gobba piu' alta di A
+function statoInA() {
+  const P = progettoOra(), g = UnGdl.gobba(P.om1, S.zeta), yA = UnGdl.livA(P.om1);
+  if (Math.abs(S.zeta - ZETA_A) < 0.006) return 'in A la tangente è quasi orizzontale';
+  return g ? `gobba più alta di A: ${g.v.toFixed(0)} contro ${yA.toFixed(0)}` : 'nessuna gobba: dopo A la curva sale di più';
+}
 const G = {
-  tempo: Grafico.nuovo({ id: 'tempo', titolo: 'La cassa lasciata andare: lo spostamento nel tempo', titoloCorto: 'Lo spostamento nel tempo',
+  tempo: Grafico.nuovo({ id: 'tempo', titolo: 'La cassa lasciata andare', titoloCorto: 'Il rilascio',
     sotto: () => { const r = progettoOra().ril; return [[`primo rimbalzo: ${meno(r.zMin, 1)} mm dopo ${r.tMin.toFixed(2)} s`, COL.inv, true]]; },
     titoloX: 'tempo dal rilascio  (s)', titoloY: 'spostamento della cassa  (mm)', titoloYcorto: 'spostamento  (mm)', unitaY: 'mm',
     fmtX: t => `t = ${t.toFixed(2)} s`, fmtY: v => meno(v, 2), limX: [0, RIL_T], limY: [-12, 14] }),
+  freq: Grafico.nuovo({ id: 'freq', titolo: 'Lo scuotimento, un grado di libertà', titoloCorto: ['Lo scuotimento: 1 gdl', 'Lo scuotimento'],
+    sotto: () => [[`¯{ζ} = ${S.zeta.toFixed(3)}: ${statoInA()}`, COL.corr, true]],
+    titoloX: 'frequenza della strada  f = Ω/2π  (Hz)', titoloY: 'accelerazione per unità di ampiezza della strada  (1/s²)', titoloYcorto: 'accelerazione / ampiezza  (1/s²)', unitaY: '1/s²',
+    fmtX: f => `f = ${f.toFixed(2)} Hz`, fmtY: v => v.toFixed(0), limX: [0, 8], limY: [0, 1200] }),
 };
 G.tempo.auto = () => ({ vx: [0, RIL_T], vy: [-7.5, 11.5] });
-function vistaAuto(forza) { Grafico.vistaAuto(G.tempo, forza); }
+// assi fissi anche in frequenza: cosi' si vede che con f1 piu' alta tutto il diagramma sale (molle piu' rigide)
+G.freq.auto = () => ({ vx: [0, 5], vy: [0, 450] });
+function vistaAuto(forza) { Grafico.vistaAuto(G.tempo, forza); Grafico.vistaAuto(G.freq, forza); }
 
 // ===================================================================
 //  PAGINA: il filo. Quattro passi, uno per slide del blocco 8 (specifica,
@@ -1916,8 +2082,14 @@ const PASSI = [
     fai: 'muovi <i>f</i><sub>1</sub>, il secondo cursore.',
     guarda: () => { const P = progettoOra(); return `<i>η</i> e i nodi <b>restano</b>: si riparte dal passo 2. Cambia la rigidezza in tutto, <i>k</i><sub>1</sub> + <i>k</i><sub>2</sub> = <i>m<sub>s</sub></i>(2π<i>f</i><sub>1</sub>)² = <b>${kN(P.k)} kN/m</b>, divisa sempre nello stesso rapporto; a valle cambiano gli ammortizzatori. La cassa oscilla più o meno in fretta: il primo rimbalzo arriva dopo <b>${P.ril.tMin.toFixed(2)} s</b>, e la sua profondità non cambia.`; } },
   { titolo: `Lo smorzamento ${ZB}: solo il passo 3`, evidenza: ['p3', 'p4', 'veicolo', 'tempo'],
-    fai: `muovi ${ZB}, il terzo cursore.`,
-    guarda: () => { const P = progettoOra(); return `molle, nodi e frequenze <b>restano</b>: si rifà solo il passo 3. <i>β</i> = 2${ZB}/<i>ω</i><sub>1</sub> = <b>${P.beta.toFixed(4)} s</b>, poi <i>c</i><sub>1</sub> = <i>β k</i><sub>1</sub> = <b>${P.c1.toFixed(0)}</b> e <i>c</i><sub>2</sub> = <i>β k</i><sub>2</sub> = <b>${P.c2.toFixed(0)} N s/m</b>: lo stesso <i>β</i> davanti e dietro, così i nodi restano fermi. La cassa si ferma più o meno in fretta: primo rimbalzo di <b>${Math.abs(P.ril.zMin).toFixed(1)} mm</b> su 10.`; } },
+    fai: () => `muovi ${ZB}, il terzo cursore${S.vista === 'freq' ? '' : '; poi premi <b>in frequenza</b>, sopra il grafico, e muovilo ancora'}.`,
+    guarda: () => {
+      const P = progettoOra();
+      const come = S.vista === 'freq'
+        ? `In frequenza lo scuotimento è un sistema a <b>un grado di libertà</b>: tutte le curve passano per <i>A</i>. Con ${ZB} = 0.354 la tangente in <i>A</i> è orizzontale; con meno c’è una gobba più alta di <i>A</i>; con di più (lo chiede la tenuta di strada: la fascia arriva a 0.40) la curva dopo <i>A</i> si alza. Adesso: <b>${statoInA()}</b>.`
+        : `La cassa si ferma più o meno in fretta: primo rimbalzo di <b>${Math.abs(P.ril.zMin).toFixed(1)} mm</b> su 10.`;
+      return `molle, nodi e frequenze <b>restano</b>: si rifà solo il passo 3. <i>β</i> = 2${ZB}/<i>ω</i><sub>1</sub> = <b>${P.beta.toFixed(4)} s</b>, poi <i>c</i><sub>1</sub> = <i>β k</i><sub>1</sub> = <b>${P.c1.toFixed(0)}</b> e <i>c</i><sub>2</sub> = <i>β k</i><sub>2</sub> = <b>${P.c2.toFixed(0)} N s/m</b>: lo stesso <i>β</i> davanti e dietro, così i nodi restano fermi. ${come}`;
+    } },
   { titolo: 'La verifica: <i>ζ</i><sub>2</sub> nella fascia?', evidenza: ['p4', 'sc-s', 'sc-zeta', 'veicolo'],
     fai: () => {
       const P = progettoOra(), sl = sogliaS(S.zeta);
@@ -1961,6 +2133,14 @@ const PASSI = [
 //  0 = modalita' libera, frecce = passo prima e dopo, barra = pausa),
 //  l'indirizzo "#passo=N" (lo usano i pulsanti delle slide; vale anche al
 //  primo caricamento da file://), il cassetto e il ciclo dei quadri.
+//
+//  E due cose uguali in tutte le pagine:
+//    - i tasti dell'animazione. Dove la pagina mette <span class="trasporto"
+//      id="trasporto"></span> compaiono "avvia" e "pausa" (quello acceso
+//      dice lo stato) e, se la pagina dichiara daCapo(), "ricomincia";
+//    - il separatore fra la figura e il filo (#filo-sep, creato qui): si
+//      trascina per stringere o allargare la colonna dei passi; le doppie
+//      frecce in cima, o un doppio clic, la chiudono e la riaprono.
 // ===================================================================
 const nPassi = () => PASSI.length;
 const _testo = v => (typeof v === 'function' ? v() : (v || ''));
@@ -1985,6 +2165,64 @@ function creaFilo() {
   $('b-libera').addEventListener('click', () => apriLibera(!S.libera));
   const corso = $('b-corso');
   if (corso) corso.addEventListener('click', () => { if (typeof valoriDelCorso === 'function') valoriDelCorso(); sincronizza(); });
+  creaTrasporto(); creaSeparatore();
+}
+// --- i tasti dell'animazione: avvia, pausa e (se la pagina ha daCapo()) ricomincia ---
+const ICONE = {
+  avvia: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.4 2.2v11.6L13.8 8z"/></svg>',
+  pausa: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 2.5h3.2v11H3.5zM9.3 2.5h3.2v11H9.3z"/></svg>',
+  capo: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.6 2.5h2.3v11H2.6zM13.6 2.5v11L5.6 8z"/></svg>',
+  frecce: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.6 3l5 5-5 5M8.6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+};
+function creaTrasporto() {
+  const t = $('trasporto');
+  if (!t) return;                                  // la pagina non ha animazioni
+  const capo = typeof daCapo === 'function';
+  t.innerHTML = (capo ? `<button id="b-capo" title="ricomincia da capo" aria-label="ricomincia da capo">${ICONE.capo}</button>` : '')
+    + `<button id="b-avvia" title="avvia l’animazione (barra spaziatrice)" aria-label="avvia l’animazione">${ICONE.avvia}</button>`
+    + `<button id="b-pausa" title="ferma l’animazione (barra spaziatrice)" aria-label="ferma l’animazione">${ICONE.pausa}</button>`;
+  $('b-avvia').addEventListener('click', () => impostaPausa(false));
+  $('b-pausa').addEventListener('click', () => impostaPausa(true));
+  if (capo) $('b-capo').addEventListener('click', () => { daCapo(); sincronizza(); });
+}
+function impostaPausa(si) { S.pausa = si; sincronizza(); }
+function alternaPausa() { impostaPausa(!S.pausa); }
+// --- la colonna dei passi si stringe, si allarga e si chiude ---
+const filoChiuso = () => $('filo').classList.contains('chiuso');
+// finestra stretta: il filo sta sotto la figura, e allora si puo' solo chiudere e riaprire
+const filoSotto = () => getComputedStyle($('centro')).flexDirection === 'column';
+function chiudiFilo(si) {
+  const sep = $('filo-sep');
+  $('filo').classList.toggle('chiuso', si); sep.classList.toggle('chiuso', si);
+  $('b-filo').title = si ? 'riapri la colonna dei passi' : 'chiudi la colonna dei passi: la figura prende tutto il posto';
+  ridimensiona(); sincronizza();
+}
+function creaSeparatore() {
+  const filo = $('filo'), sep = document.createElement('div');
+  sep.id = 'filo-sep';
+  sep.title = 'trascina per allargare o stringere la colonna dei passi; doppio clic: chiudila o riaprila';
+  sep.innerHTML = `<button id="b-filo" aria-label="chiudi o riapri la colonna dei passi">${ICONE.frecce}</button>`;
+  filo.parentNode.insertBefore(sep, filo);
+  $('b-filo').title = 'chiudi la colonna dei passi: la figura prende tutto il posto';
+  $('b-filo').addEventListener('click', () => chiudiFilo(!filoChiuso()));
+  sep.addEventListener('dblclick', e => { if (!e.target.closest('button')) chiudiFilo(!filoChiuso()); });
+  // trascinare: la colonna segue il puntatore; stretta oltre la meta' della larghezza minima si chiude
+  let presa = null;
+  sep.addEventListener('pointerdown', e => {
+    if (e.target.closest('button') || filoSotto()) return;
+    presa = { x: e.clientX, w: filoChiuso() ? 0 : filo.getBoundingClientRect().width, mosso: false };
+    sep.setPointerCapture(e.pointerId); e.preventDefault();
+  });
+  sep.addEventListener('pointermove', e => {
+    if (!presa || (!presa.mosso && Math.abs(e.clientX - presa.x) < 3)) return;
+    presa.mosso = true; sep.classList.add('attivo');
+    const radice = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16, min = 13 * radice;
+    const w = presa.w + presa.x - e.clientX, chiuso = w < 0.5 * min;
+    if (!chiuso) filo.style.flexBasis = limita(w, min, 0.6 * $('centro').getBoundingClientRect().width) + 'px';
+    if (chiuso !== filoChiuso()) chiudiFilo(chiuso); else { ridimensiona(); sincronizza(); }
+  });
+  const lascia = () => { presa = null; sep.classList.remove('attivo'); };
+  sep.addEventListener('pointerup', lascia); sep.addEventListener('pointercancel', lascia);
 }
 function impostaPasso(n) {
   S.passo = limita(n, 0, nPassi());
@@ -2011,12 +2249,13 @@ function sincronizzaFilo() {
   });
   // se la colonna non basta, dei passi non attivi resta solo il titolo
   filo.classList.remove('compatto');
-  if (filo.scrollHeight > filo.clientHeight + 2) filo.classList.add('compatto');
+  if (!filoChiuso() && filo.scrollHeight > filo.clientHeight + 2) filo.classList.add('compatto');
   const b = $('b-libera');
   b.textContent = S.libera ? 'chiudi la modalità libera ▴' : 'esplora liberamente ▾';
   b.classList.toggle('on', S.libera);
+  // i tasti dell'animazione: e' acceso quello che dice lo stato
+  if ($('b-avvia')) { $('b-avvia').classList.toggle('on', !S.pausa); $('b-pausa').classList.toggle('on', S.pausa); }
 }
-function alternaPausa() { S.pausa = !S.pausa; sincronizza(); }
 // "#passo=N" (o "?passo=N"); senza indicazione si parte dal passo 1
 function passoDaIndirizzo() {
   const m = (location.hash + '&' + location.search).match(/passo=(\d+)/i);
@@ -2047,7 +2286,10 @@ function collegaTasti() {
   document.addEventListener('click', e => { const b = e.target.closest('button'); if (b) b.blur(); });
 }
 function ridimensiona() { resize(); impagina(); posizionaBottoni(); Aiuto.posiziona(); }
-window.addEventListener('resize', () => { ridimensiona(); sincronizza(); });
+window.addEventListener('resize', () => {
+  if (filoSotto()) $('filo').style.flexBasis = '';   // la larghezza scelta trascinando non vale quando il filo sta sotto
+  ridimensiona(); sincronizza();
+});
 // l'avvio, uguale in tutte le pagine: il passo viene dall'indirizzo (le slide aprono "#passo=N")
 function avviaFilo() {
   creaFilo(); collegaComandi(); collegaTasti(); Aiuto.init();
@@ -2080,37 +2322,54 @@ function sincronizza() {
   $('s-slider').value = S.s; $('s-val').textContent = `${S.s.toFixed(3)} m`;
   $('f-slider').value = S.f1; $('f-val').textContent = `${S.f1.toFixed(3)} Hz`;
   $('z-slider').value = S.zeta; $('z-val').textContent = S.zeta.toFixed(3);
-  $('b-pausa').textContent = S.pausa ? 'riprendi' : 'pausa'; $('b-pausa').classList.toggle('on', S.pausa);
   accendi('#seg-moto button', b => b.dataset.m === S.moto);
   accendi('#seg-rip button', b => Math.abs(+b.dataset.r - S.rip) < 1e-9);
+  accendi('#seg-vista button', b => b.dataset.v === S.vista);
+  // dei due "?" del riquadro in basso a destra si vede quello del diagramma mostrato
+  for (const v of ['tempo', 'freq']) document.querySelector(`.aiuto-b[data-aiuto="${v}"]`).style.display = v === S.vista ? '' : 'none';
   $('moto-nota').innerHTML = S.moto === 'rilascio' ? 'La cassa è alzata di 10 mm sopra l’assale anteriore e lasciata andare: il moto è la somma dei due modi.'
     : S.moto === 'modo1' ? `Scuotimento: ${(P.om1 / DUEPI).toFixed(2)} Hz, <i>ζ</i><sub>1</sub> = ${P.z1.toFixed(3)}. La cassa ruota attorno a <i>P</i><sub>1</sub>, ${Math.abs(P.dd1).toFixed(2)} m dietro <i>G<sub>s</sub></i>. Ampiezza tenuta costante.`
     : `Beccheggio: ${(P.om2 / DUEPI).toFixed(2)} Hz, <i>ζ</i><sub>2</sub> = ${P.z2.toFixed(3)}. La cassa ruota attorno a <i>P</i><sub>2</sub>, ${P.dd2.toFixed(2)} m davanti a <i>G<sub>s</sub></i>. Ampiezza tenuta costante.`;
-  impagina(); posizionaBottoni();
+  impagina(); posizionaBottoni(); posizionaVista();
+}
+// l'interruttore "nel tempo | in frequenza" sta nella testata del riquadro che comanda, accanto al suo "?";
+// il titolo del diagramma gli lascia il posto
+function posizionaVista() {
+  const seg = $('seg-vista'), q = document.querySelector(`.aiuto-b[data-aiuto="${S.vista}"]`);
+  seg.style.left = (q.offsetLeft - seg.offsetWidth - 7) + 'px'; seg.style.top = q.offsetTop + 'px';
+  G.tempo.postoComandi = G.freq.postoComandi = seg.offsetWidth + 12;
 }
 
 // ===================================================================
-//  PAGINA: impaginazione della tela. In alto la mappa del progetto (cinque
+//  PAGINA: impaginazione della tela. Tre riquadri, ciascuno con la sua
+//  cornice e staccati fra loro: in alto la mappa del progetto (cinque
 //  colonne: dati, passo 1, 2, 3, verifica); in basso a sinistra il veicolo
-//  progettato, a destra il suo spostamento nel tempo dopo il rilascio.
+//  progettato; a destra il diagramma scelto con l'interruttore (lo
+//  spostamento nel tempo dopo il rilascio, oppure lo scuotimento in frequenza).
 // ===================================================================
 function impagina() {
-  const u = U, W = CW, H = CH, gap = 0.6 * u;
+  const u = U, W = CW, H = CH, gap = 1.5 * u;
   // la mappa non scende sotto 20.2 u (titolo, scelte, passi, tre righe di numeri, la barra "se cambia...")
   const hm = Math.round(limita(0.46 * H, 20.2 * u, 24 * u)), ky = hm / (20.2 * u), Y = q => q * u * ky;
   const yb = hm + gap, hb = Math.max(60, H - yb), wv = Math.round(0.45 * (W - gap));
   const x0 = 0.5 * u, cw = (W - 1.0 * u) / 5;
-  LAY = { W, H, mappa: { x: 0, y: 0, w: W, h: hm }, veicolo: { x: 0, y: yb, w: wv, h: hb }, cw, bw: Math.min(0.8 * cw, 13.5 * u),
+  LAY = { W, H, mappa: { x: 0, y: 0, w: W, h: hm }, veicolo: { x: 0, y: yb, w: wv, h: hb }, grafico: { x: wv + gap, y: yb, w: W - wv - gap, h: hb },
+    cw, bw: Math.min(0.8 * cw, 13.5 * u),
     col: [0, 1, 2, 3, 4].map(i => ({ x: x0 + i * cw, w: cw, cx: x0 + (i + 0.5) * cw })),
     yRit: Y(3.0), ySc0: Y(3.7), ySc1: Y(6.6), yP0: Y(7.9), yP1: Y(11.3), yR1: Y(13.0), yR2: Y(14.55), yR3: Y(16.0), yBar0: Y(17.1), yBar1: Y(18.95) };
-  Grafico.posa(G.tempo, wv + gap, yb, W - wv - gap, hb);
+  // i due diagrammi stanno nello stesso posto, dentro la cornice del loro riquadro; se ne vede uno
+  const r = LAY.grafico;
+  for (const g of [G.tempo, G.freq]) Grafico.posa(g, r.x + 0.3 * u, r.y + 0.2 * u, r.w - 0.7 * u, r.h - 0.8 * u);
+  G.tempo.visibile = S.vista === 'tempo'; G.freq.visibile = S.vista === 'freq';
   return LAY;
 }
+// la cornice di un riquadro: un po' piu' marcata di quella comune, perche' i tre riquadri si leggano come tre cose
+function cornice(r, dy = 0.35) { riquadro(r.x, r.y + dy * U, r.w, r.h - 2 * dy * U, 8, 'rgba(255,255,255,.018)', 'rgba(255,255,255,.2)'); }
 // PAGINA: dove stanno la mappa, il veicolo e il grafico, per mettere i "?" e le schede di aiuto
 const riquadroAiuto = (r, sopra) => () => ({ x: r().x, w: r().w, y: r().y + 0.55 * U, dx: -0.45 * U, sopra });
 const GRAFICI_AIUTO = {
   mappa: riquadroAiuto(() => LAY.mappa, 'veicolo'), veicolo: riquadroAiuto(() => LAY.veicolo, 'tempo'),
-  tempo: () => ({ x: G.tempo.X0, w: G.tempo.W, y: G.tempo.by + 0.3 * U, sopra: 'veicolo' }),
+  tempo: riquadroAiuto(() => LAY.grafico, 'veicolo'), freq: riquadroAiuto(() => LAY.grafico, 'veicolo'),
 };
 
 // --- attrezzi della mappa ---
@@ -2148,7 +2407,7 @@ function disegnaScelta(i, forza) {
 function disegnaMappa() {
   const u = U, L = LAY, m = L.mappa, c = L.col, P = progettoOra(), f = lampo();
   const B = { bold: true }, D = COL.rDato, SC = COL.rScelta, PR = COL.rPrec, CA = COL.rCalc, MU = COL.muto;
-  riquadro(m.x, m.y + 0.2 * u, m.w, m.h - 0.4 * u, 8, 'rgba(255,255,255,.022)', 'rgba(255,255,255,.08)');
+  cornice(m, 0.2);
   // --- testata: titolo e legenda dei colori (le parole delle slide) ---
   const wt = testo('La mappa del progetto', 0.8 * u, 1.5 * u, COL.testo, 1.08 * u, { bold: true, alone: false });
   { const voci = [['dato', D], ['scelta', SC], ['da passi precedenti', PR], ['calcolato qui', CA]], px = 0.88 * u;
@@ -2238,36 +2497,51 @@ function disegnaProgettato() {
   const sotto = S.moto === 'rilascio' ? 'alzato di 10 mm davanti e lasciato andare'
     : S.moto === 'modo1' ? `scuotimento: ${(P.om1 / DUEPI).toFixed(2)} Hz, attorno a P_{1}` : `beccheggio: ${(P.om2 / DUEPI).toFixed(2)} Hz, attorno a P_{2}`;
   testataRiquadro(r, 'Il veicolo progettato', '', sotto, S.moto === 'modo1' ? COL.modo1 : S.moto === 'modo2' ? COL.modo2 : COL.cassa);
-  const rr = { x: r.x + 6, y: r.y + 5.3 * u, w: r.w - 12, h: Math.max(50, r.h - 5.3 * u - 2.3 * u) };
+  cornice(r);
   // il nome di P_2 sta sulla quota s, non sul nodo: con s piccolo finirebbe sopra quello di G_s
   const nodi = [{ d: P.dd1, col: COL.modo1, nome: 'P_{1}' }, { d: P.dd2, col: COL.modo2, nome: '' }];
   const xiMin = -d.a2 - 1.0, xiMax = d.a1 + 1.0, xa = -d.a2 - 0.55, xb = d.a1 + 0.55;
+  const base = { v: P.v, ruote: false, xiMin, xiMax, alto: 0.5, corsa: 0 }, xL = r.x + 6, wL = r.w - 12;   // corsa 0: al moto serve la riga della quota
+  // --- sopra la cassa, a distanza QUOTA, la riga della quota s; sulla stessa riga, a sinistra, la freccia verso P_1 ---
+  // le scritte si misurano prima di disegnare: il posto della riga si toglie al veicolo (cosi' non finisce sul titolo), e
+  // se le due scritte si toccano la freccia di P_1 sale di una riga
+  const QUOTA = 4.2 * u, px = 0.95 * u, B = { bold: true }, X = geometriaVeicolo({ x: xL, y: 0, w: wL, h: 100 }, base).X;
+  const pezzi = [['P_{2}', COL.modo2, B], [' a ', COL.muto, {}], [`s = ${S.s.toFixed(3)} m`, COL.rScelta, B]];
+  const tot = pezzi.reduce((w, [t, , o]) => w + largo(t, px, o), 0), x0 = X(0), x1 = X(P.dd2);
+  // "P_2 a s = ... m": a destra della quota; se li' non c'e' posto (nodo molto avanti), a sinistra
+  const xs = x1 + 0.6 * u + tot <= xL + wL - 0.3 * u ? x1 + 0.6 * u : x0 - 0.6 * u - tot;
+  const fuori = P.dd1 < xiMin, tP1 = `P_{1} a ${Math.abs(P.dd1).toFixed(2)} m`, xP1 = xL + 0.4 * u;
+  const dueRighe = fuori && xs < xP1 + 2.6 * u + largo(tP1, 0.9 * u, B) + 0.6 * u;
+  const sopra = QUOTA + (dueRighe ? 2.7 : 1.3) * u;
+  const rr = { x: xL, y: r.y + 3.4 * u + sopra, w: wL, h: Math.max(50, r.h - 3.4 * u - 2.3 * u - sopra) };
+  // la geometria prima di disegnare da' l'ampiezza del moto: una frazione della lunghezza delle sospensioni, ma non
+  // tanto che la cassa, ruotando, arrivi alla riga della quota
+  const g0 = geometriaVeicolo(rr, base);
   let o, riga;
   if (S.moto === 'rilascio') {
     const i = Math.min(P.ril.w.length - 1, Math.round(limita(ANIM.t, 0, RIL_T) / RIL_DT)), w = P.ril.w[i];
-    o = { stato: { zs: w[0], th: w[1] }, scala: 0.13 * rr.h / 0.012, nodi };
+    o = { stato: { zs: w[0], th: w[1] }, scala: Math.min(0.38 * g0.Lsp, 0.7 * QUOTA) / 0.012, nodi };
     riga = ANIM.t < 0 ? 'tenuto su · spostamenti molto esagerati' : `t = ${Math.min(ANIM.t, RIL_T).toFixed(2)} s dal rilascio · spostamenti molto esagerati`;
   } else {
     const m = S.moto === 'modo1' ? { d: P.dd1, col: COL.modo1 } : { d: P.dd2, col: COL.modo2 }, th = Math.cos(ANIM.fase);
     const zmax = Math.max(Math.abs(xa - m.d), Math.abs(xb - m.d));               // lo spostamento piu' grande sulla cassa, per radiante
-    o = { stato: { zs: -m.d * th, th }, scala: 0.085 * rr.h / zmax, asse: true, asseCol: m.col, nodi, ventagli: [{ d: m.d, col: m.col, amp: 1 }] };
+    o = { stato: { zs: -m.d * th, th }, scala: Math.min(0.26 * g0.Lsp, 0.6 * QUOTA) / zmax, asse: true, asseCol: m.col, nodi, ventagli: [{ d: m.d, col: m.col, amp: 1 }] };
     riga = 'un modo solo, ad ampiezza costante · spostamenti molto esagerati';
   }
-  const geo = disegnaVeicolo(rr, Object.assign(o, { v: P.v, ruote: false, xiMin, xiMax }));
+  const geo = disegnaVeicolo(rr, Object.assign(o, base, { sopra }));
   // la scelta s: una quota sopra il veicolo, fra G_s e il nodo di beccheggio
-  { const y = rr.y - 0.55 * u, x0 = geo.X(0), x1 = geo.X(P.dd2);
+  const yq = geo.yG - geo.hb - QUOTA;
+  { const y = yq;
     linea(x0, y, x1, y, COL.rScelta, 1.4); linea(x0, y - 0.35 * u, x0, y + 0.35 * u, COL.rScelta, 1.4); linea(x1, y - 0.35 * u, x1, y + 0.35 * u, COL.rScelta, 1.4);
     ctx.globalAlpha = 0.45; linea(x1, y + 0.35 * u, x1, geo.yG, COL.rScelta, 1, [2, 4]); linea(x0, y + 0.35 * u, x0, geo.yG, COL.rScelta, 1, [2, 4]); ctx.globalAlpha = 1;
-    // "P_2 a s = ... m": a destra della quota; se li' non c'e' posto (nodo molto avanti), a sinistra
-    const px = 0.95 * u, B = { bold: true }, pezzi = [['P_{2}', COL.modo2, B], [' a ', COL.muto, {}], [`s = ${S.s.toFixed(3)} m`, COL.rScelta, B]];
-    const tot = pezzi.reduce((w, [t, , o]) => w + largo(t, px, o), 0);
-    let x = x1 + 0.6 * u + tot <= rr.x + rr.w - 0.3 * u ? x1 + 0.6 * u : x0 - 0.6 * u - tot;
+    let x = xs;
     for (const [t, col, o] of pezzi) x += testo(t, x, y + 0.35 * u, col, px, o); }
-  // se il nodo di scuotimento e' fuori dal disegno, una freccia dice dove sta
-  if (P.dd1 < xiMin) {
-    const x = rr.x + 0.4 * u, y = rr.y - 0.55 * u;                   // in alto a sinistra, sulla riga della quota s: li' la cassa non arriva
-    freccia(x + 2.2 * u, y, x, y, COL.modo1, 1.6);
-    testo(`P_{1} a ${Math.abs(P.dd1).toFixed(2)} m`, x + 2.6 * u, y + 0.32 * u, COL.modo1, 0.9 * u, { bold: true });
+  // se il nodo di scuotimento e' fuori dal disegno, una freccia dice dove sta: in alto a sinistra, sulla riga della
+  // quota s (li' la cassa non arriva), oppure una riga piu' su se le due scritte si toccherebbero
+  if (fuori) {
+    const y = yq - (dueRighe ? 1.4 * u : 0);
+    freccia(xP1 + 2.2 * u, y, xP1, y, COL.modo1, 1.6);
+    testo(tP1, xP1 + 2.6 * u, y + 0.32 * u, COL.modo1, 0.9 * u, B);
   }
   righeRiquadro(r, [[riga, COL.muto, false]]);
 }
@@ -2293,15 +2567,60 @@ function disegnaTempo() {
   Grafico.lettura(g, [ant, post]);
 }
 
+// --- lo scuotimento in frequenza: un oscillatore a un grado di liberta' mosso dalla strada ---
+// una frequenza notevole si segna sull'ascissa, con il suo nome (come nelle slide)
+function sullAscissa(g, f, col, nome) {
+  if (!(f > g.vx[0] && f < g.vx[1])) return;
+  const u = U, x = Grafico.X(g, f), yb = g.Y0 + g.H;
+  linea(x, g.Y0, x, yb, col, 1.2, [2, 4]);
+  linea(x, yb - 0.5 * u, x, yb + 0.45 * u, col, 2.2);
+  testo(nome, x + 0.35 * u, yb - 0.55 * u, col, 0.95 * u, { bold: true, italic: true });
+  Grafico._riserva(g, x + 0.35 * u, yb - 0.55 * u, largo(nome, 0.95 * u, { bold: true, italic: true }), 0.95 * u, 'left');
+}
+function disegnaFreq() {
+  const g = G.freq, P = progettoOra(), om = P.om1, f1 = om / DUEPI, fA = UnGdl.fA(om), yA = UnGdl.livA(om);
+  const fun = z => (f => UnGdl.accel(f, om, z));
+  const suRif = Math.abs(S.zeta - ZETA_A) < 0.004;                 // la curva scelta coincide con quella della tangente orizzontale
+  const L = [{ nome: 'ζ = 0', col: COL.czero, lw: 1.9, fun: fun(0), poli: [f1] }, { nome: 'ζ = ∞', col: COL.cinf, lw: 1.9, fun: fun(Infinity) }];
+  // se coincidono, la curva scelta va sotto, piu' larga, e ne resta il bordo
+  if (suRif) L.push({ nome: '', col: COL.corr, lw: 6, fun: fun(S.zeta), corrente: true, muta: true });
+  L.push({ nome: 'ζ = 0.354', col: COL.copt, lw: 2.2, fun: fun(ZETA_A) });
+  if (!suRif) L.push({ nome: `¯{ζ} = ${S.zeta.toFixed(3)}`, col: COL.corr, lw: 3.2, fun: fun(S.zeta), corrente: true });
+  // il nome della fascia: lo porta una curva che non si vede (il bordo alto della fascia). Sta a destra, staccato sopra
+  // la fascia; e' il primo dell'elenco, cosi' i nomi delle curve vere, messi dopo, gli girano attorno
+  L.unshift({ nome: 'fascia: ζ da 0.35 a 0.40', col: COL.rScelta, alfa: 0, muta: true, fun: fun(FASCIA[1]),
+    etichetta: { x: g.vx[0] + 0.99 * (g.vx[1] - g.vx[0]), dy: -4.6, align: 'right' } });
+  Grafico.assi(g);
+  // il livello di A: una linea tratteggiata senza scritta (a destra le curve le passano sopra e sotto; il valore lo dice
+  // la riga sotto il titolo quando serve, cioe' quando c'e' una gobba da confrontare)
+  Grafico.orizzontale(g, yA, COL.inv, '', { dash: [7, 5], lw: 1.3 });
+  sullAscissa(g, f1, COL.czero, 'f_{1}'); sullAscissa(g, fA, COL.inv, 'f_{A}');
+  // la fascia del passo 3: fra la curva di zeta = 0.35 e quella di zeta = 0.40
+  const fascia = () => {
+    const [a, b] = g.vx, N = 160, lo = fun(FASCIA[0]), hi = fun(FASCIA[1]), f = i => a + (b - a) * i / N;
+    ctx.beginPath(); ctx.moveTo(Grafico.X(g, f(0)), Grafico.Y(g, lo(f(0))));
+    for (let i = 1; i <= N; i++) ctx.lineTo(Grafico.X(g, f(i)), Grafico.Y(g, lo(f(i))));
+    for (let i = N; i >= 0; i--) ctx.lineTo(Grafico.X(g, f(i)), Grafico.Y(g, hi(f(i))));
+    ctx.closePath(); ctx.fillStyle = 'rgba(255,159,28,.3)'; ctx.fill();
+  };
+  Grafico.curve(g, L, fascia, true);                               // i nomi delle curve dopo i punti, per non coprirne le scritte
+  Grafico.punto(g, fA, yA, COL.inv, 'A', { dy: -1.7 });
+  const gob = UnGdl.gobba(om, S.zeta);
+  if (gob && !suRif) Grafico.punto(g, gob.f, gob.v, COL.corr, '', { vuoto: true, r: 0.5 });
+  Grafico.nomi(g, L);
+  Grafico.lettura(g, L);
+}
+
 function draw() {
   impagina();
   ctx.clearRect(0, 0, CW, CH);
   disegnaMappa();
   disegnaProgettato();
-  disegnaTempo();
+  cornice(LAY.grafico);
+  if (S.vista === 'freq') disegnaFreq(); else disegnaTempo();
   // il passo attivo: le parti di cui non parla vengono velate (restano dove sono)
   if (!inEvidenza('veicolo')) { const b = LAY.veicolo; velo(b.x, b.y, b.w, b.h); }
-  if (!inEvidenza('tempo')) { const g = G.tempo; velo(g.bx, g.by, g.bw, g.bh); }
+  if (!inEvidenza('tempo')) { const b = LAY.grafico; velo(b.x, b.y, b.w, b.h); }
 }
 
 // --- un quadro dell'animazione: il rilascio ricomincia da capo; un modo solo gira alla sua frequenza ---
@@ -2320,11 +2639,16 @@ function collegaComandi() {
   [['s-slider', 's'], ['f-slider', 'f1'], ['z-slider', 'zeta']].forEach(([id, q]) =>
     $(id).addEventListener('input', () => muovi(q, limita(aggancia(+$(id).value, CORSO[q]), CAMPO[q][0], CAMPO[q][1]))));
   $('b-ricorso').addEventListener('click', () => { scelteDelCorso(); sincronizza(); });
-  $('b-pausa').addEventListener('click', alternaPausa);
   document.querySelectorAll('#seg-moto button').forEach(b => b.addEventListener('click', () => { S.moto = b.dataset.m; ANIM.t = -0.35; ANIM.fase = 0; sincronizza(); }));
   document.querySelectorAll('#seg-rip button').forEach(b => b.addEventListener('click', () => { S.rip = +b.dataset.r; sincronizza(); }));
+  // l'interruttore del riquadro in basso a destra: nel tempo oppure in frequenza (la scheda di aiuto dell'altro si chiude)
+  document.querySelectorAll('#seg-vista button').forEach(b => b.addEventListener('click', () => {
+    S.vista = b.dataset.v;
+    if (Aiuto.aperto === 'tempo' || Aiuto.aperto === 'freq') Aiuto.chiudi();
+    sincronizza();
+  }));
   // mouse sul grafico: lettura sotto il puntatore; rotella e trascinamento cambiano la vista
-  Grafico.collega(canvas, () => [G.tempo].filter(g => g.visibile), { cambiato: () => sincronizza() });
+  Grafico.collega(canvas, () => [G.tempo, G.freq].filter(g => g.visibile), { cambiato: () => sincronizza() });
 }
 
 // <comune:aiuto>

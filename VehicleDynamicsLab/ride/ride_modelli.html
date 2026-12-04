@@ -187,10 +187,33 @@ table.tab tr.sep td { border-bottom: none; padding-top: 6px; color: #aab; font-s
 #comando .seg { margin: 0; flex: 0 0 auto; }
 #comando .seg button { padding: 4px 9px; }
 #comando .aiuto-p, #frase .aiuto-p, #filo .aiuto-p { float: none; margin: 0; flex: 0 0 auto; }
+/* i tasti dell'animazione (li crea filo.js): avvia, pausa e, dove serve, ricomincia. E' acceso quello che dice lo stato */
+.trasporto { flex: 0 0 auto; display: inline-flex; border: 1px solid #4a5a80; border-radius: 6px; overflow: hidden; }
+.trasporto:empty { display: none; }
+.trasporto button { width: 2.25rem; height: 1.72rem; padding: 0; display: flex; align-items: center; justify-content: center;
+  border: none; border-right: 1px solid #4a5a80; background: #1d2d52; color: #c9d2e4; cursor: pointer; transition: background .15s; }
+.trasporto button:last-child { border-right: none; }
+.trasporto button:hover { background: #2a3d6b; color: #fff; }
+.trasporto button.on { background: var(--hl); color: #fff; }
+.trasporto svg { width: .92rem; height: .92rem; fill: currentColor; display: block; }
+
+/* --- il separatore fra la figura e il filo (lo crea filo.js): si trascina per stringere o allargare la colonna
+       dei passi; le doppie frecce in cima, o un doppio clic, la chiudono e la riaprono --- */
+#filo-sep { flex: 0 0 15px; position: relative; display: flex; flex-direction: column; align-items: stretch; background: var(--accent);
+  cursor: col-resize; touch-action: none; user-select: none; transition: background .15s; }
+#filo-sep:hover, #filo-sep.attivo { background: #1c4f8f; }
+#filo-sep::after { content: '\22EE'; position: absolute; top: 50%; left: 0; right: 0; transform: translateY(-50%); text-align: center;
+  color: #8fa0c0; font-size: 13px; pointer-events: none; }
+#b-filo { flex: 0 0 auto; height: 2.5rem; margin-top: 5px; padding: 0; border: none; border-radius: 0 0 4px 4px; background: var(--hl);
+  color: #fff; cursor: pointer; display: flex; align-items: center; justify-content: center; opacity: .9; }
+#b-filo:hover { opacity: 1; filter: brightness(1.15); }
+#b-filo svg { width: 11px; height: 11px; display: block; transition: transform .15s; }
+#filo-sep.chiuso #b-filo svg { transform: scaleX(-1); }
 
 /* --- il filo: i passi numerati --- */
-#filo { flex: 0 0 clamp(17.5rem, 28vw, 27rem); min-height: 0; overflow-y: auto; background: var(--panel);
-  border-left: 2px solid var(--accent); padding: 8px 10px 10px; display: flex; flex-direction: column; gap: 7px; }
+#filo { flex: 0 0 clamp(17.5rem, 28vw, 27rem); min-width: 0; min-height: 0; overflow-y: auto; background: var(--panel);
+  padding: 8px 10px 10px; display: flex; flex-direction: column; gap: 7px; }
+#filo.chiuso { display: none; }
 #filo .capo { display: flex; align-items: center; gap: 8px; font-size: .7em; font-weight: 700; text-transform: uppercase;
   letter-spacing: 1px; color: #aab; }
 #filo .capo span { flex: 1; }
@@ -230,7 +253,16 @@ table.tab tr.sep td { border-bottom: none; padding-top: 6px; color: #aab; font-s
 .passo i, #mostra i, #frase i, #comando i, #libera i { font-family: Cambria, Georgia, 'Times New Roman', serif; font-style: italic;
   font-size: 1.07em; padding: 0 .07em 0 .03em; }
 .passo i sub, #mostra i sub, #frase i sub, #libera i sub { font-size: .7em; }
-@media (max-width: 900px) { #centro { flex-direction: column; } #filo { flex: 0 0 34vh; border-left: none; border-top: 2px solid var(--accent); } }
+/* finestra stretta: il filo va sotto la figura; il separatore diventa una barra orizzontale, che chiude e riapre soltanto */
+@media (max-width: 900px) {
+  #centro { flex-direction: column; }
+  #filo { flex: 0 0 34vh; }
+  #filo-sep { flex: 0 0 15px; flex-direction: row; justify-content: center; cursor: default; }
+  #filo-sep::after { display: none; }
+  #b-filo { height: auto; width: 3.2rem; margin: 0; border-radius: 0; }
+  #b-filo svg { transform: rotate(90deg); }
+  #filo-sep.chiuso #b-filo svg { transform: rotate(-90deg); }
+}
 /* </comune:forma> */
 
 /* ===================================================================
@@ -270,7 +302,7 @@ table.tab tr.sep td { border-bottom: none; padding-top: 6px; color: #aab; font-s
         <button data-m="post" title="modo di ruota: saltella l'assale posteriore">ruote posteriori</button>
         <button data-m="ant" title="modo di ruota: saltella l'assale anteriore">ruote anteriori</button>
       </div>
-      <button class="btn" id="b-pausa" title="ferma o riavvia il moto (barra spaziatrice)">pausa</button>
+      <span class="trasporto" id="trasporto"></span>
       <span class="tempo" id="tempo-nota"></span>
       <button class="aiuto-p" data-aiuto="modo" title="che cosa fa questo comando">?</button>
     </div>
@@ -1434,19 +1466,44 @@ function disegnaQuarterCar(r, o) {
 //   o.ventagli = [{ d, col, amp }]         la cassa ruotata attorno al nodo d: rette a +-amp e +-amp/2 [rad]
 //   o.nomi = false   senza scritte;  o.ammortizzatori = false: solo le molle
 //   o.alfa           opacita' del veicolo (per sovrapporne due)
-//  Restituisce { X(xi), Yz(xi, z), yG, yS, scala, ppm } per le aggiunte della pagina
+//   o.alto, o.allinea   dove sta il veicolo nel riquadro: vedi geometriaVeicolo()
+//  La cassa e' un corpo rigido: quando beccheggia e' un rettangolo che ruota, non un parallelogramma.
+//  Restituisce la geometria di geometriaVeicolo() piu' { Yz(xi, z), fi, scala } per le aggiunte della pagina
 // -------------------------------------------------------------------
+// La geometria del veicolo nel riquadro r, senza disegnare: le pagine la usano per scegliere l'ampiezza del
+// moto (in frazioni di Lsp, la lunghezza delle sospensioni a riposo) e per aggiungere quote e ventagli.
+//   Il veicolo e' basso e largo: sospensioni e pneumatici sono lunghi una frazione del passo, non dell'altezza
+//   del riquadro (in un riquadro alto il veicolo verrebbe stretto e lungo). In un riquadro basso si accorciano.
+//   Sopra la cassa resta libero il posto per il suo moto (o.corsa, in frazioni di Lsp: le pagine danno al moto
+//   un'ampiezza non piu' grande). Nello spazio che resta il veicolo sta a o.alto (0 = in cima, 1 = in fondo; se manca, a meta').
+//   o.allinea (con ruote: false): la cassa sta alla quota che avrebbe con le ruote, per affiancare i due disegni.
+function geometriaVeicolo(r, o) {
+  const u = U, v = o.v, ruote = o.ruote !== false, sotto = ruote || !!o.allinea;
+  const xiMin = o.xiMin === undefined ? -v.a2 - 1.0 : o.xiMin, xiMax = o.xiMax === undefined ? v.a1 + 1.0 : o.xiMax;
+  const ppm = r.w / (xiMax - xiMin), X = xi => r.x + (xi - xiMin) * ppm, passo = (v.a1 + v.a2) * ppm;
+  const hb = Math.min(0.075 * r.h, 0.16 * ppm), hw = Math.min(0.042 * r.h, 0.05 * passo), hT = 2.1 * u;   // hT: la striscia di terreno
+  // sopra la cassa resta il posto per il suo moto: o.corsa, in frazioni di Lsp (se manca 0.3; 0 se la pagina ci pensa da se')
+  const corsa = o.corsa === undefined ? 0.3 : o.corsa;
+  const disp = r.h - 2 * hb - (sotto ? 2 * hw : 0) - hT - 0.8 * u;        // quello che resta per sospensioni, pneumatici e moto
+  const k = limita(disp / ((0.42 * (1 + corsa) + (sotto ? 0.22 : 0)) * passo), 0.25, 1), Lsp = 0.42 * passo * k, Lpn = sotto ? 0.22 * passo * k : 0;
+  const su = corsa * Lsp, tot = su + 2 * hb + Lsp + (sotto ? 2 * hw + Lpn : 0), libero = Math.max(0, r.h - tot - hT);
+  const yG = r.y + su + libero * (o.alto === undefined ? 0.5 : o.alto) + hb;   // l'asse della cassa a riposo
+  const ySom = yG + hb + Lsp, yW = ySom + hw, yS = ruote ? ySom + 2 * hw + Lpn : ySom;   // sommita' delle ruote, loro centro, strada
+  return { X, ppm, passo, hb, hw, hT, Lsp, Lpn, libero, yG, yW, yS, xiMin, xiMax };
+}
 function disegnaVeicolo(r, o) {
   const u = U, v = o.v, st = Object.assign({ zs: 0, th: 0, y1: 0, y2: 0, h1: 0, h2: 0 }, o.stato || {}), ferro = '#b9c4d6';
   const ruote = o.ruote !== false, amm = o.ammortizzatori !== false, sc = o.scala || 0;
-  const xiMin = o.xiMin === undefined ? -v.a2 - 1.0 : o.xiMin, xiMax = o.xiMax === undefined ? v.a1 + 1.0 : o.xiMax;
-  const ppm = r.w / (xiMax - xiMin), X = xi => r.x + (xi - xiMin) * ppm;
-  // quote, in frazioni dell'altezza del riquadro
-  const yG = r.y + 0.25 * r.h, hb = Math.min(0.075 * r.h, 0.16 * ppm), yW = r.y + 0.66 * r.h, hw = 0.042 * r.h, yS = r.y + (ruote ? 0.90 : 0.66) * r.h;
+  const geo = geometriaVeicolo(r, o), { X, ppm, hb, hw, hT, Lsp, yG, yW, yS, xiMin, xiMax } = geo;
   const z = xi => st.zs + xi * st.th, Yz = (xi, zz) => yG - sc * (zz === undefined ? z(xi) : zz);
+  // la cassa e' un rettangolo che ruota (non un parallelogramma con i lati corti verticali): fi e' l'angolo
+  // sullo schermo, esagerato come gli spostamenti; l'asse passa per (X(xi), Yz(xi)) a ogni xi
+  const fi = Math.atan2(-sc * st.th, ppm), cf = Math.cos(fi), sf = Math.sin(fi);
   const strada = o.strada || (() => 0), assali = [[v.a1, st.y1, st.h1, '1'], [-v.a2, st.y2, st.h2, '2']];
   const lar = Math.min(0.46 * ppm, 0.11 * r.w), pe = limita(0.03 * r.h + 0.45 * u, 0.78 * u, 1.0 * u);
-  ctx.save(); ctx.beginPath(); ctx.rect(r.x, r.y, r.w, r.h); ctx.clip();
+  // il disegno non esce dal riquadro; o.sopra: quanto puo' salire oltre il bordo alto (il posto che la pagina tiene
+  // sopra il veicolo per le sue quote: la cassa, ruotando, ci puo' entrare)
+  ctx.save(); ctx.beginPath(); ctx.rect(r.x, r.y - (o.sopra || 0), r.w, r.h + (o.sopra || 0)); ctx.clip();
   // --- asse della cassa a riposo, con G_s e le tacche degli assali ---
   ctx.globalAlpha = 0.5; linea(r.x + 4, yG, r.x + r.w - 4, yG, COL.muto, 1, [4, 5]); ctx.globalAlpha = 1;
   for (const xi of [v.a1, -v.a2]) linea(X(xi), yG - 0.35 * u, X(xi), yG + 0.35 * u, COL.muto, 1.2);
@@ -1459,12 +1516,15 @@ function disegnaVeicolo(r, o) {
   ctx.beginPath();
   for (let x = r.x; x <= r.x + r.w; x += 2) { const y = yS - sc * strada(xiMin + (x - r.x) / ppm); if (x === r.x) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
   ctx.strokeStyle = COL.strada; ctx.lineWidth = 2.2; ctx.stroke();
-  ctx.lineTo(r.x + r.w, r.y + r.h); ctx.lineTo(r.x, r.y + r.h); ctx.closePath(); ctx.fillStyle = 'rgba(143,163,192,.13)'; ctx.fill();
+  // il terreno: una striscia sotto la strada, che sfuma (non una lastra fino in fondo al riquadro)
+  { const sf = ctx.createLinearGradient(0, yS, 0, yS + hT); sf.addColorStop(0, 'rgba(143,163,192,.2)'); sf.addColorStop(1, 'rgba(143,163,192,0)');
+    ctx.lineTo(r.x + r.w, yS + hT); ctx.lineTo(r.x, yS + hT); ctx.closePath(); ctx.fillStyle = sf; ctx.fill(); }
   ctx.globalAlpha = o.alfa === undefined ? 1 : o.alfa;
   // --- assali: sospensione (molla e ammortizzatore), massa non sospesa, pneumatico ---
   for (const [xi, yy, hh] of assali) {
-    const x = X(xi), ySopra = Yz(xi) + hb, yRuota = yW - sc * yy, yTerra = yS - sc * hh, ySotto = ruote ? yRuota - hw : yTerra;
-    const Lr = (ruote ? yW - hw : yS) - (yG + hb);
+    // la sospensione resta verticale sul suo assale e arriva al bordo inferiore della cassa ruotata
+    const x = X(xi), ySopra = Yz(xi) + hb / cf, yRuota = yW - sc * yy, yTerra = yS - sc * hh, ySotto = ruote ? yRuota - hw : yTerra;
+    const Lr = Lsp;
     if (amm) { molla(x - 0.24 * lar, ySopra, ySotto, 0.3 * lar, 4, ferro, 1.6); ammortizzatore(x + 0.24 * lar, ySopra, ySotto, Lr, 0.24 * lar, ferro, 1.6); }
     else molla(x, ySopra, ySotto, 0.3 * lar, 4, ferro, 1.6);
     if (ruote) {
@@ -1473,9 +1533,11 @@ function disegnaVeicolo(r, o) {
     }
     pallino(x, yTerra, 0.24 * u, COL.strada);
   }
-  // --- cassa: una trave fra i due sbalzi, traslata e ruotata (rotazione esagerata come gli spostamenti) ---
-  const xa = -v.a2 - 0.55, xb = v.a1 + 0.55;
-  ctx.beginPath(); ctx.moveTo(X(xa), Yz(xa) - hb); ctx.lineTo(X(xb), Yz(xb) - hb); ctx.lineTo(X(xb), Yz(xb) + hb); ctx.lineTo(X(xa), Yz(xa) + hb); ctx.closePath();
+  // --- cassa: una trave rigida fra i due sbalzi, traslata e ruotata attorno a G_s (rotazione esagerata come
+  //     gli spostamenti). s: ascissa lungo l'asse della cassa [m]; n: distanza dall'asse [pixel] ---
+  const xa = -v.a2 - 0.55, xb = v.a1 + 0.55, gx = X(0), gy = Yz(0);
+  const vertice = (s, n) => [gx + s * ppm * cf - n * sf, gy + s * ppm * sf + n * cf];
+  ctx.beginPath(); ctx.moveTo(...vertice(xa, -hb)); ctx.lineTo(...vertice(xb, -hb)); ctx.lineTo(...vertice(xb, hb)); ctx.lineTo(...vertice(xa, hb)); ctx.closePath();
   ctx.fillStyle = 'rgba(6,214,160,.17)'; ctx.fill(); ctx.strokeStyle = COL.cassa; ctx.lineWidth = 1.6; ctx.lineJoin = 'round'; ctx.stroke();
   if (o.asse) linea(r.x, Yz(xiMin), r.x + r.w, Yz(xiMax), o.asseCol || COL.cassa, 1.2);
   ctx.globalAlpha = 1;
@@ -1496,11 +1558,11 @@ function disegnaVeicolo(r, o) {
       testo(`k_{${i}}`, x - 0.24 * lar - 0.22 * lar - 0.25 * pe, ym, ferro, pe, { align: 'right', italic: true });
       if (amm) testo(`c_{${i}}`, x + 0.24 * lar + 0.18 * lar + 0.25 * pe, ym, ferro, pe, { italic: true });
       if (ruote) testo(`p_{${i}}`, x + 0.2 * lar + 0.3 * pe, (yW - sc * yy + hw + yS - sc * hh) / 2 + 0.3 * pe, ferro, pe, { italic: true });
-      testo(i === '1' ? 'ant.' : 'post.', x, r.y + r.h - 0.35 * u, COL.muto, 0.8 * u, { align: 'center', italic: true });
+      testo(i === '1' ? 'ant.' : 'post.', x, yS + 1.4 * u, COL.muto, 0.8 * u, { align: 'center', italic: true });
     }
   }
   ctx.restore();
-  return { X, Yz, yG, yS, yW, hb, hw, scala: sc, ppm, xiMin, xiMax };
+  return Object.assign(geo, { Yz, fi, scala: sc });
 }
 
 // al rallentatore sopra 1 Hz: la frequenza con cui un moto a f Hz viene mostrato sullo schermo
@@ -1589,6 +1651,14 @@ const PASSI = [
 //  0 = modalita' libera, frecce = passo prima e dopo, barra = pausa),
 //  l'indirizzo "#passo=N" (lo usano i pulsanti delle slide; vale anche al
 //  primo caricamento da file://), il cassetto e il ciclo dei quadri.
+//
+//  E due cose uguali in tutte le pagine:
+//    - i tasti dell'animazione. Dove la pagina mette <span class="trasporto"
+//      id="trasporto"></span> compaiono "avvia" e "pausa" (quello acceso
+//      dice lo stato) e, se la pagina dichiara daCapo(), "ricomincia";
+//    - il separatore fra la figura e il filo (#filo-sep, creato qui): si
+//      trascina per stringere o allargare la colonna dei passi; le doppie
+//      frecce in cima, o un doppio clic, la chiudono e la riaprono.
 // ===================================================================
 const nPassi = () => PASSI.length;
 const _testo = v => (typeof v === 'function' ? v() : (v || ''));
@@ -1613,6 +1683,64 @@ function creaFilo() {
   $('b-libera').addEventListener('click', () => apriLibera(!S.libera));
   const corso = $('b-corso');
   if (corso) corso.addEventListener('click', () => { if (typeof valoriDelCorso === 'function') valoriDelCorso(); sincronizza(); });
+  creaTrasporto(); creaSeparatore();
+}
+// --- i tasti dell'animazione: avvia, pausa e (se la pagina ha daCapo()) ricomincia ---
+const ICONE = {
+  avvia: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.4 2.2v11.6L13.8 8z"/></svg>',
+  pausa: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 2.5h3.2v11H3.5zM9.3 2.5h3.2v11H9.3z"/></svg>',
+  capo: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.6 2.5h2.3v11H2.6zM13.6 2.5v11L5.6 8z"/></svg>',
+  frecce: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.6 3l5 5-5 5M8.6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+};
+function creaTrasporto() {
+  const t = $('trasporto');
+  if (!t) return;                                  // la pagina non ha animazioni
+  const capo = typeof daCapo === 'function';
+  t.innerHTML = (capo ? `<button id="b-capo" title="ricomincia da capo" aria-label="ricomincia da capo">${ICONE.capo}</button>` : '')
+    + `<button id="b-avvia" title="avvia l’animazione (barra spaziatrice)" aria-label="avvia l’animazione">${ICONE.avvia}</button>`
+    + `<button id="b-pausa" title="ferma l’animazione (barra spaziatrice)" aria-label="ferma l’animazione">${ICONE.pausa}</button>`;
+  $('b-avvia').addEventListener('click', () => impostaPausa(false));
+  $('b-pausa').addEventListener('click', () => impostaPausa(true));
+  if (capo) $('b-capo').addEventListener('click', () => { daCapo(); sincronizza(); });
+}
+function impostaPausa(si) { S.pausa = si; sincronizza(); }
+function alternaPausa() { impostaPausa(!S.pausa); }
+// --- la colonna dei passi si stringe, si allarga e si chiude ---
+const filoChiuso = () => $('filo').classList.contains('chiuso');
+// finestra stretta: il filo sta sotto la figura, e allora si puo' solo chiudere e riaprire
+const filoSotto = () => getComputedStyle($('centro')).flexDirection === 'column';
+function chiudiFilo(si) {
+  const sep = $('filo-sep');
+  $('filo').classList.toggle('chiuso', si); sep.classList.toggle('chiuso', si);
+  $('b-filo').title = si ? 'riapri la colonna dei passi' : 'chiudi la colonna dei passi: la figura prende tutto il posto';
+  ridimensiona(); sincronizza();
+}
+function creaSeparatore() {
+  const filo = $('filo'), sep = document.createElement('div');
+  sep.id = 'filo-sep';
+  sep.title = 'trascina per allargare o stringere la colonna dei passi; doppio clic: chiudila o riaprila';
+  sep.innerHTML = `<button id="b-filo" aria-label="chiudi o riapri la colonna dei passi">${ICONE.frecce}</button>`;
+  filo.parentNode.insertBefore(sep, filo);
+  $('b-filo').title = 'chiudi la colonna dei passi: la figura prende tutto il posto';
+  $('b-filo').addEventListener('click', () => chiudiFilo(!filoChiuso()));
+  sep.addEventListener('dblclick', e => { if (!e.target.closest('button')) chiudiFilo(!filoChiuso()); });
+  // trascinare: la colonna segue il puntatore; stretta oltre la meta' della larghezza minima si chiude
+  let presa = null;
+  sep.addEventListener('pointerdown', e => {
+    if (e.target.closest('button') || filoSotto()) return;
+    presa = { x: e.clientX, w: filoChiuso() ? 0 : filo.getBoundingClientRect().width, mosso: false };
+    sep.setPointerCapture(e.pointerId); e.preventDefault();
+  });
+  sep.addEventListener('pointermove', e => {
+    if (!presa || (!presa.mosso && Math.abs(e.clientX - presa.x) < 3)) return;
+    presa.mosso = true; sep.classList.add('attivo');
+    const radice = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16, min = 13 * radice;
+    const w = presa.w + presa.x - e.clientX, chiuso = w < 0.5 * min;
+    if (!chiuso) filo.style.flexBasis = limita(w, min, 0.6 * $('centro').getBoundingClientRect().width) + 'px';
+    if (chiuso !== filoChiuso()) chiudiFilo(chiuso); else { ridimensiona(); sincronizza(); }
+  });
+  const lascia = () => { presa = null; sep.classList.remove('attivo'); };
+  sep.addEventListener('pointerup', lascia); sep.addEventListener('pointercancel', lascia);
 }
 function impostaPasso(n) {
   S.passo = limita(n, 0, nPassi());
@@ -1639,12 +1767,13 @@ function sincronizzaFilo() {
   });
   // se la colonna non basta, dei passi non attivi resta solo il titolo
   filo.classList.remove('compatto');
-  if (filo.scrollHeight > filo.clientHeight + 2) filo.classList.add('compatto');
+  if (!filoChiuso() && filo.scrollHeight > filo.clientHeight + 2) filo.classList.add('compatto');
   const b = $('b-libera');
   b.textContent = S.libera ? 'chiudi la modalità libera ▴' : 'esplora liberamente ▾';
   b.classList.toggle('on', S.libera);
+  // i tasti dell'animazione: e' acceso quello che dice lo stato
+  if ($('b-avvia')) { $('b-avvia').classList.toggle('on', !S.pausa); $('b-pausa').classList.toggle('on', S.pausa); }
 }
-function alternaPausa() { S.pausa = !S.pausa; sincronizza(); }
 // "#passo=N" (o "?passo=N"); senza indicazione si parte dal passo 1
 function passoDaIndirizzo() {
   const m = (location.hash + '&' + location.search).match(/passo=(\d+)/i);
@@ -1675,7 +1804,10 @@ function collegaTasti() {
   document.addEventListener('click', e => { const b = e.target.closest('button'); if (b) b.blur(); });
 }
 function ridimensiona() { resize(); impagina(); posizionaBottoni(); Aiuto.posiziona(); }
-window.addEventListener('resize', () => { ridimensiona(); sincronizza(); });
+window.addEventListener('resize', () => {
+  if (filoSotto()) $('filo').style.flexBasis = '';   // la larghezza scelta trascinando non vale quando il filo sta sotto
+  ridimensiona(); sincronizza();
+});
 // l'avvio, uguale in tutte le pagine: il passo viene dall'indirizzo (le slide aprono "#passo=N")
 function avviaFilo() {
   creaFilo(); collegaComandi(); collegaTasti(); Aiuto.init();
@@ -1706,7 +1838,6 @@ function sincronizza() {
   sincronizzaFilo();
   const M = modello(), t = M.veri[S.modo], fv = t.fd || t.f, rall = fv / (fMostrata(fv) * S.rip);
   accendi('#seg-modo button', b => b.dataset.m === S.modo);
-  $('b-pausa').textContent = S.pausa ? 'riprendi' : 'pausa'; $('b-pausa').classList.toggle('on', S.pausa);
   $('tempo-nota').textContent = `ampiezza esagerata e tenuta costante · ${S.pausa ? 'in pausa' : rall > 1.15 ? `al rallentatore, ${rall.toFixed(1)} volte più lento` : 'in tempo reale'}`;
   $('pk-slider').value = S.pk; $('pk-val').textContent = `p = ${S.pk.toFixed(1)} k`;
   accendi('#seg-pk button', b => (b.dataset.pk === 'corso' ? alCorso() : Math.abs(+b.dataset.pk - S.pk) < 1e-9));
@@ -1863,7 +1994,7 @@ function disegnaMappa() {
 }
 
 // --- i tre disegni che si muovono: tutti con la stessa fase, per confrontare le forme ---
-const AMP = 0.075;                                                 // ampiezza del piu' grande spostamento, in frazioni dell'altezza del disegno
+const AMP = 0.27;                                                  // ampiezza del piu' grande spostamento, in frazioni della lunghezza delle sospensioni
 const interno = r => ({ x: r.x + 6, y: r.y + 3.5 * U, w: r.w - 12, h: Math.max(60, r.h - 3.5 * U - 2.65 * U) });
 // il modello non ha il modo scelto: il disegno resta fermo, scurito, e lo dice
 function fermo(r, frase) {
@@ -1876,14 +2007,16 @@ function fermo(r, frase) {
 function disegnaCompleto(r) {
   const M = modello(), t = M.veri[S.modo], e = Cx.esp(ANIM.th), re = z => Cx.per(z, e)[0], rr = interno(r);
   testataRiquadro(r, 'Veicolo completo · 4 gdl', 'Veicolo completo', `${NOMI[S.modo]} · ${hz2(t.f)} Hz · ζ = ${t.zeta.toFixed(2)}`, colGruppo(S.modo));
-  disegnaVeicolo(rr, { v: M.v, stato: { zs: re(t.x[0]), th: re(t.x[1]), y1: re(t.x[2]), y2: re(t.x[3]) }, scala: AMP * rr.h });
+  disegnaVeicolo(rr, { v: M.v, stato: { zs: re(t.x[0]), th: re(t.x[1]), y1: re(t.x[2]), y2: re(t.x[3]) }, scala: AMP * geometriaVeicolo(rr, { v: M.v }).Lsp });
   righeRiquadro(r, [t.cassa ? [`spostamento delle ruote: ${pc(t.ruotaSuCassa)} % di quello della cassa`, COL.ruota, false]
     : [`spostamento della cassa: ${pc(t.cassaSuRuota)} % di quello della ruota`, COL.cassa, false]]);
 }
 function disegnaDue(r) {
   const M = modello(), d = M.due[S.modo], e = Cx.esp(ANIM.th), re = z => Cx.per(z, e)[0], rr = interno(r);
   testataRiquadro(r, '2 gdl di cassa · pneumatici rigidi', '2 gdl di cassa', d ? `${NOMI[S.modo]}: ${hz2(d.f)} Hz (${perc(d.sc)})` : 'le ruote non ci sono', d ? COLM.due : COL.muto);
-  disegnaVeicolo(rr, { v: M.v, ruote: false, stato: d ? { zs: re(d.x[0]), th: re(d.x[1]) } : {}, scala: AMP * rr.h });
+  // allinea: la cassa sta alla stessa quota del veicolo completo qui accanto, e la strada dove la' ci sono le ruote
+  const o = { v: M.v, ruote: false, allinea: true };
+  disegnaVeicolo(rr, { ...o, stato: d ? { zs: re(d.x[0]), th: re(d.x[1]) } : {}, scala: AMP * geometriaVeicolo(rr, o).Lsp });
   if (!d) fermo(r, 'questo modello non ha le ruote');
   righeRiquadro(r, [['tiene scuotimento e beccheggio · trascura le ruote', COLM.due, false]]);
 }
@@ -1916,7 +2049,6 @@ function avanza(dt) { const t = modello().veri[S.modo]; ANIM.th = (ANIM.th + DUE
 // ===================================================================
 function collegaComandi() {
   document.querySelectorAll('#seg-modo button').forEach(b => b.addEventListener('click', () => scegliModo(b.dataset.m)));
-  $('b-pausa').addEventListener('click', alternaPausa);
   // il cursore va a passi di 0.1: vicino al valore del corso (9.41) si ferma proprio su quello
   $('pk-slider').addEventListener('input', () => { const v = +$('pk-slider').value; S.pk = Math.abs(v - P_SU_K_CORSO) < 0.06 ? P_SU_K_CORSO : v; sincronizza(); });
   document.querySelectorAll('#seg-pk button').forEach(b => b.addEventListener('click', () => { S.pk = b.dataset.pk === 'corso' ? P_SU_K_CORSO : +b.dataset.pk; sincronizza(); }));
